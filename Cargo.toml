@@ -1,0 +1,19 @@
+[package]
+name = "pocbc"
+version = "0.2.0"
+edition = "2021"
+description = "PocketBasic language implementation (pocbc)"
+license = "MIT"
+
+[lib]
+name = "pocbc"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pocbc"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
