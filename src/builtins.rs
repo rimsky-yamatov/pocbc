@@ -472,6 +472,109 @@ impl Interp {
                 self.screen = (int(&a, 0, name)?, int(&a, 1, name)?);
                 ok(Value::Int(0))
             }
+            // ---- arrays / dicts ----
+            "PUSH" | "UNSHIFT" => {
+                if a.len() < 2 {
+                    return rt(E_ARG, format!("{} の引数が足りません", name));
+                }
+                let x = arr(&a, 0, name)?;
+                let mut v = x.borrow_mut();
+                if v.len() + a.len() - 1 > MAX_ARRAY {
+                    return rt(E_MEMORY, "配列の要素数が上限を超えました");
+                }
+                if name == "PUSH" {
+                    v.extend(a[1..].iter().cloned());
+                } else {
+                    for (i, e) in a[1..].iter().enumerate() {
+                        v.insert(i, e.clone());
+                    }
+                }
+                ok(Value::Int(0))
+            }
+            "POP" | "SHIFT" => {
+                argc(&a, 1, 1, name)?;
+                let x = arr(&a, 0, name)?;
+                let mut v = x.borrow_mut();
+                if v.is_empty() {
+                    return rt(E_RANGE, format!("空の配列に {} は使えません", name));
+                }
+                ok(if name == "POP" { v.pop().unwrap() } else { v.remove(0) })
+            }
+            "INSERT" => {
+                argc(&a, 3, 3, name)?;
+                let x = arr(&a, 0, name)?;
+                let i = int(&a, 1, name)?;
+                let mut v = x.borrow_mut();
+                if i < 0 || i as usize > v.len() {
+                    return rt(E_RANGE, "INSERT の位置が範囲外です");
+                }
+                if v.len() >= MAX_ARRAY {
+                    return rt(E_MEMORY, "配列の要素数が上限を超えました");
+                }
+                v.insert(i as usize, a[2].clone());
+                ok(Value::Int(0))
+            }
+            "REMOVE" => {
+                argc(&a, 2, 2, name)?;
+                let x = arr(&a, 0, name)?;
+                let i = int(&a, 1, name)?;
+                let mut v = x.borrow_mut();
+                if i < 0 || i as usize >= v.len() {
+                    return rt(E_RANGE, "REMOVE の位置が範囲外です");
+                }
+                ok(v.remove(i as usize))
+            }
+            "SORT" | "REVERSE" => {
+                argc(&a, 1, 1, name)?;
+                let x = arr(&a, 0, name)?;
+                let mut v = x.borrow_mut();
+                if name == "REVERSE" {
+                    v.reverse();
+                } else {
+                    let mut err = None;
+                    v.sort_by(|p, q| match cmp_values(p, q) {
+                        Ok(o) => o,
+                        Err(e) => {
+                            err = Some(e);
+                            std::cmp::Ordering::Equal
+                        }
+                    });
+                    if let Some(e) = err {
+                        return Err(e);
+                    }
+                }
+                ok(Value::Int(0))
+            }
+            "COPY" => { argc(&a, 1, 1, name)?; ok(a[0].deep()) }
+            "DEL" => {
+                argc(&a, 2, 2, name)?;
+                let d = dict(&a, 0, name)?;
+                let k = string(&a, 1, name)?;
+                if !d.borrow_mut().remove(&k) {
+                    return rt(E_KEY, format!("キー \"{}\" がありません", k));
+                }
+                ok(Value::Int(0))
+            }
+            "HAS" => {
+                argc(&a, 2, 2, name)?;
+                let d = dict(&a, 0, name)?;
+                let k = string(&a, 1, name)?;
+                let r = d.borrow().contains(&k);
+                ok(Value::bool(r))
+            }
+            "GET" => {
+                argc(&a, 3, 3, name)?;
+                let d = dict(&a, 0, name)?;
+                let k = string(&a, 1, name)?;
+                let r = d.borrow().get(&k).cloned();
+                ok(r.unwrap_or_else(|| a[2].clone()))
+            }
+            "KEYS$" => {
+                argc(&a, 1, 1, name)?;
+                let d = dict(&a, 0, name)?;
+                let keys: Vec<Value> = d.borrow().keys().iter().map(|k| Value::str(k)).collect();
+                ok(Value::array(keys))
+            }
             _ => {
                 let _ = is_stmt;
                 Ok(None)
