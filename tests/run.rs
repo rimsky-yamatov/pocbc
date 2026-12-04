@@ -115,3 +115,24 @@ fn warn_cycles_flag() {
     let o = Command::new(bin()).args(["run", "--fast"]).arg(&case).output().unwrap();
     assert!(!String::from_utf8_lossy(&o.stderr).contains("循環参照"));
 }
+
+#[test]
+fn script_drives_touch_and_lifecycle() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+    let src = fs::read_to_string(ex.join("lifecycle.pbas")).unwrap();
+    let script = fs::read_to_string(ex.join("lifecycle.script")).unwrap();
+    let opts = Options { fast: true, script: Some(script), data_dir: tmpdir("script"), ..Options::default() };
+    let out = pocbc::run_source(&src, opts).unwrap();
+    assert_eq!(
+        out,
+        "TAP\t1\tAT\t100\t200\nRELEASED\nPAUSE: saved\nRESUME: restored =\t1\nTAP\t2\tAT\t5\t6\nBACK pressed\n"
+    );
+}
+
+#[test]
+fn script_parse_errors() {
+    assert!(pocbc::script::parse("3 down 0 1 2\n' c\n5 up 0\n").is_ok());
+    assert!(pocbc::script::parse("x down 0 1 2").is_err());
+    assert!(pocbc::script::parse("1 down 11 0 0").unwrap_err().contains("0〜9"));
+    assert!(pocbc::script::parse("1 jump").unwrap_err().contains("不明"));
+}
