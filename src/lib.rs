@@ -2,6 +2,7 @@
 pub mod alloc;
 pub mod ast;
 pub mod builtins;
+pub mod cycles;
 pub mod interp;
 pub mod lexer;
 pub mod parser;
