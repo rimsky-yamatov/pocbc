@@ -47,11 +47,13 @@ pub struct Options {
     pub watchdog: bool,
     pub warn_cycles: bool,
     pub data_dir: PathBuf,
+    /// heap limit in bytes (spec: 128MB); exceeding it raises #E_MEMORY
+    pub memory_limit: usize,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { max_frames: None, fast: false, gfx_log: false, watchdog: true, warn_cycles: false, data_dir: PathBuf::from(".pocbc") }
+        Options { max_frames: None, fast: false, gfx_log: false, watchdog: true, warn_cycles: false, data_dir: PathBuf::from(".pocbc"), memory_limit: 128 * 1024 * 1024 }
     }
 }
 
@@ -864,6 +866,9 @@ impl Interp {
     // ---------- statements ----------
     fn tick(&mut self) -> R<()> {
         self.steps += 1;
+        if self.steps & 0xFFF == 0 {
+            self.mem_check(0)?;
+        }
         if self.steps & 0xFFF == 0 && self.opts.watchdog {
             let el = self.last_vsync.elapsed();
             if el.as_secs() >= 5 {
@@ -1177,6 +1182,7 @@ impl Interp {
             }
             dims.push(n as usize);
         }
+        self.mem_check(total.saturating_mul(std::mem::size_of::<Value>()))?;
         let template = match &d.ty {
             Some(t) => self.default_typed(t)?,
             None => default_for(&d.name),
@@ -1232,6 +1238,14 @@ impl Interp {
             for (t, v) in out.iter().zip(items) {
                 self.assign(t, v)?;
             }
+        }
+        Ok(())
+    }
+
+    /// Raise #E_MEMORY if `extra` more bytes would exceed the heap limit.
+    pub fn mem_check(&self, extra: usize) -> R<()> {
+        if crate::alloc::used().saturating_add(extra) > self.opts.memory_limit {
+            return rt(E_MEMORY, "メモリ不足です(上限 128MB)");
         }
         Ok(())
     }

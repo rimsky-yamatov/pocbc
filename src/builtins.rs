@@ -478,6 +478,7 @@ impl Interp {
                     return rt(E_ARG, format!("{} の引数が足りません", name));
                 }
                 let x = arr(&a, 0, name)?;
+                self.mem_check(0)?;
                 let mut v = x.borrow_mut();
                 if v.len() + a.len() - 1 > MAX_ARRAY {
                     return rt(E_MEMORY, "配列の要素数が上限を超えました");
