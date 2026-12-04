@@ -650,6 +650,15 @@ impl Interp {
                 self.gfx(name, &a);
                 ok(Value::str(""))
             }
+            // ---- drawing / sprites / sound / UI: no-ops on the CLI host ----
+            "GCLS" | "GPSET" | "GLINE" | "GBOX" | "GFILL" | "GCIRCLE" | "GPRINT" | "GCOLOR" | "SPSET" | "SPOFS" | "SPCHR" | "SPSCALE" | "SPROT" | "SPCLR" | "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG" => {
+                self.gfx(name, &a);
+                ok(Value::Int(0))
+            }
+            "SPCOL" => {
+                self.gfx(name, &a);
+                ok(Value::Int(0))
+            }
             _ => {
                 let _ = is_stmt;
                 Ok(None)
