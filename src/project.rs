@@ -188,7 +188,7 @@ pub fn decode_pbc(data: &[u8]) -> Result<Bundle, String> {
 }
 
 // ---------- ZIP (stored) ----------
-fn crc32(data: &[u8]) -> u32 {
+pub fn crc32(data: &[u8]) -> u32 {
     let mut table = [0u32; 256];
     for i in 0..256u32 {
         let mut c = i;

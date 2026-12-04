@@ -3,6 +3,7 @@ pub mod alloc;
 pub mod ast;
 pub mod builtins;
 pub mod cycles;
+pub mod gfx;
 pub mod interp;
 pub mod lexer;
 pub mod parser;
