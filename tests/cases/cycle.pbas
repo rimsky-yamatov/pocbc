@@ -1,0 +1,7 @@
+DEF MAIN
+  DIM A%[1]
+  A%[0] = A%
+  DIM D%{}
+  D%{"SELF"} = D%
+  PRINT "made cycle"
+END

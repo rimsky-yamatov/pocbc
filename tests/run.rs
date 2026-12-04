@@ -105,3 +105,13 @@ fn syntax_error_reports_line() {
     let e = r.unwrap_err().1;
     assert!(e.starts_with("main.pbas:2:") && e.contains("構文エラー"), "{}", e);
 }
+
+#[test]
+fn warn_cycles_flag() {
+    let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases/cycle.pbas");
+    let o = Command::new(bin()).args(["run", "--fast", "--warn-cycles"]).arg(&case).output().unwrap();
+    assert!(o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("循環参照"));
+    let o = Command::new(bin()).args(["run", "--fast"]).arg(&case).output().unwrap();
+    assert!(!String::from_utf8_lossy(&o.stderr).contains("循環参照"));
+}
