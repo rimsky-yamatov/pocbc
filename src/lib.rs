@@ -4,6 +4,7 @@ pub mod ast;
 pub mod builtins;
 pub mod bytecode;
 pub mod cycles;
+pub mod ffi;
 pub mod gfx;
 pub mod host;
 pub mod interp;

@@ -13,6 +13,7 @@ categories = ["compilers"]
 [lib]
 name = "pocbc"
 path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [[bin]]
 name = "pocbc"
