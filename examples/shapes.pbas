@@ -1,0 +1,17 @@
+' 描画命令のデモ。画面を PNG に保存して確認できる:
+'   pocbc run --frames 1 --fast --screenshot shapes.png examples/shapes.pbas
+OPTION STRICT
+DEF MAIN
+  XSCREEN 240, 160
+  GCLS RGB(20, 24, 48)
+  GBOX 4, 4, 235, 155, #GRAY
+  GFILL 20, 20, 80, 60, #RED
+  GFILL 90, 20, 150, 60, #GREEN
+  GFILL 160, 20, 220, 60, #BLUE
+  GCIRCLE 60, 110, 30, #YELLOW
+  GCIRCLE 60, 110, 20, #ORANGE
+  GLINE 110, 80, 220, 140, #CYAN
+  GLINE 110, 140, 220, 80, #MAGENTA
+  GPRINT 20, 70, "POCKETBASIC 0123456789", #WHITE
+  VSYNC 1
+END
