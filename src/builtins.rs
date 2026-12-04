@@ -1,0 +1,389 @@
+//! Standard library (headless host: drawing / sound / UI are no-ops, input is idle).
+use crate::interp::*;
+use crate::value::*;
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+pub fn is_noarg_builtin(n: &str) -> bool {
+    matches!(n, "MAINCNT" | "TIME$" | "DATE$" | "RNDF" | "TOUCHCOUNT" | "KEYBOARD")
+}
+
+fn num(a: &[Value], i: usize, f: &str) -> R<f64> {
+    match a.get(i) {
+        Some(Value::Int(x)) => Ok(*x as f64),
+        Some(Value::Real(x)) => Ok(*x),
+        Some(v) => rt(E_TYPE, format!("{} の引数{}には数値が必要です({})", f, i + 1, v.type_name())),
+        None => rt(E_ARG, format!("{} の引数が足りません", f)),
+    }
+}
+fn int(a: &[Value], i: usize, f: &str) -> R<i64> {
+    match a.get(i) {
+        Some(Value::Int(x)) => Ok(*x),
+        Some(Value::Real(x)) => real_to_int(*x),
+        Some(v) => rt(E_TYPE, format!("{} の引数{}には数値が必要です({})", f, i + 1, v.type_name())),
+        None => rt(E_ARG, format!("{} の引数が足りません", f)),
+    }
+}
+fn string(a: &[Value], i: usize, f: &str) -> R<Rc<str>> {
+    match a.get(i) {
+        Some(Value::Str(s)) => Ok(s.clone()),
+        Some(v) => rt(E_TYPE, format!("{} の引数{}には文字列が必要です({})", f, i + 1, v.type_name())),
+        None => rt(E_ARG, format!("{} の引数が足りません", f)),
+    }
+}
+fn arr(a: &[Value], i: usize, f: &str) -> R<Rc<RefCell<Vec<Value>>>> {
+    match a.get(i) {
+        Some(Value::Array(x)) => Ok(x.clone()),
+        Some(v) => rt(E_TYPE, format!("{} の引数{}には配列が必要です({})", f, i + 1, v.type_name())),
+        None => rt(E_ARG, format!("{} の引数が足りません", f)),
+    }
+}
+fn dict(a: &[Value], i: usize, f: &str) -> R<Rc<RefCell<OMap>>> {
+    match a.get(i) {
+        Some(Value::Dict(x)) => Ok(x.clone()),
+        Some(v) => rt(E_TYPE, format!("{} の引数{}には辞書が必要です({})", f, i + 1, v.type_name())),
+        None => rt(E_ARG, format!("{} の引数が足りません", f)),
+    }
+}
+fn argc(a: &[Value], min: usize, max: usize, f: &str) -> R<()> {
+    if a.len() < min || a.len() > max {
+        return rt(E_ARG, format!("{} の引数の数が正しくありません", f));
+    }
+    Ok(())
+}
+
+fn cmp_values(a: &Value, b: &Value) -> R<std::cmp::Ordering> {
+    match (a, b) {
+        (Value::Str(x), Value::Str(y)) => Ok(x.cmp(y)),
+        (Value::Int(x), Value::Int(y)) => Ok(x.cmp(y)),
+        (Value::Int(_) | Value::Real(_), Value::Int(_) | Value::Real(_)) => {
+            let (x, y) = (num(&[a.clone()], 0, "SORT")?, num(&[b.clone()], 0, "SORT")?);
+            Ok(x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal))
+        }
+        _ => rt(E_TYPE, "SORT できない値が混ざっています"),
+    }
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z.rem_euclid(146097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+fn format_one(spec: &str, conv: char, v: &Value) -> R<String> {
+    // spec: flags/width/precision text between % and conv
+    let mut left = false;
+    let mut zero = false;
+    let mut plus = false;
+    let mut chars = spec.chars().peekable();
+    while let Some(&c) = chars.peek() {
+        match c {
+            '-' => left = true,
+            '0' => zero = true,
+            '+' => plus = true,
+            ' ' => {}
+            _ => break,
+        }
+        chars.next();
+    }
+    let rest: String = chars.collect();
+    let (w, p) = match rest.split_once('.') {
+        Some((w, p)) => (w.parse::<usize>().unwrap_or(0), p.parse::<usize>().ok()),
+        None => (rest.parse::<usize>().unwrap_or(0), None),
+    };
+    let mut body = match conv {
+        'd' | 'i' => {
+            let n = int(&[v.clone()], 0, "FORMAT$")?;
+            if plus && n >= 0 { format!("+{}", n) } else { n.to_string() }
+        }
+        'f' => {
+            let x = num(&[v.clone()], 0, "FORMAT$")?;
+            let s = format!("{:.*}", p.unwrap_or(6), x);
+            if plus && x >= 0.0 { format!("+{}", s) } else { s }
+        }
+        'x' => format!("{:x}", int(&[v.clone()], 0, "FORMAT$")?),
+        'X' => format!("{:X}", int(&[v.clone()], 0, "FORMAT$")?),
+        'b' => format!("{:b}", int(&[v.clone()], 0, "FORMAT$")?),
+        's' => {
+            let s = v.to_display();
+            match p {
+                Some(p) => s.chars().take(p).collect(),
+                None => s,
+            }
+        }
+        _ => return rt(E_ARG, format!("FORMAT$ の書式 %{} は未対応です", conv)),
+    };
+    let len = body.chars().count();
+    if len < w {
+        let pad = w - len;
+        if left {
+            body.push_str(&" ".repeat(pad));
+        } else if zero && conv != 's' {
+            let (sign, digits) = if body.starts_with('-') || body.starts_with('+') { body.split_at(1) } else { ("", body.as_str()) };
+            body = format!("{}{}{}", sign, "0".repeat(pad), digits);
+        } else {
+            body = format!("{}{}", " ".repeat(pad), body);
+        }
+    }
+    Ok(body)
+}
+
+fn safe_path(base: &PathBuf, name: &str) -> R<PathBuf> {
+    if name.is_empty() || name.starts_with('/') || name.starts_with('\\') || name.contains(':') || name.contains('\\') || name.split('/').any(|c| c == ".." || c == ".") {
+        return rt(E_ARG, "ファイル名が不正です(アプリ専用領域の外には触れません)");
+    }
+    Ok(base.join("save").join(name))
+}
+
+impl Interp {
+    fn pref_path(&self) -> PathBuf {
+        self.opts.data_dir.join("pref.txt")
+    }
+
+    fn prefs_load(&mut self) {
+        if self.prefs.is_some() {
+            return;
+        }
+        let mut v: Vec<(String, Value)> = Vec::new();
+        if let Ok(text) = std::fs::read_to_string(self.pref_path()) {
+            for line in text.lines() {
+                let parts: Vec<&str> = line.splitn(3, '\t').collect();
+                if parts.len() == 3 {
+                    let key = unescape(parts[0]);
+                    let val = match parts[1] {
+                        "I" => parts[2].parse::<i64>().map(Value::Int).ok(),
+                        "R" => parts[2].parse::<f64>().map(Value::Real).ok(),
+                        "S" => Some(Value::str(&unescape(parts[2]))),
+                        _ => None,
+                    };
+                    if let Some(val) = val {
+                        v.push((key, val));
+                    }
+                }
+            }
+        }
+        self.prefs = Some(v);
+    }
+
+    fn prefs_save(&mut self) -> R<()> {
+        let mut text = String::new();
+        for (k, v) in self.prefs.as_ref().unwrap() {
+            let (t, s) = match v {
+                Value::Int(i) => ("I", i.to_string()),
+                Value::Real(r) => ("R", format!("{:?}", r)),
+                Value::Str(s) => ("S", escape(s)),
+                _ => continue,
+            };
+            text.push_str(&format!("{}\t{}\t{}\n", escape(k), t, s));
+        }
+        std::fs::create_dir_all(&self.opts.data_dir).and_then(|_| std::fs::write(self.pref_path(), text)).or_else(|e| rt(E_IO, format!("PREF を保存できません: {}", e)))
+    }
+
+    pub fn pref_set(&mut self, a: &[Value]) -> R<()> {
+        let key = string(a, 0, "PREF")?.to_string();
+        if !matches!(a[1], Value::Int(_) | Value::Real(_) | Value::Str(_)) {
+            return rt(E_TYPE, "PREF の値は数値か文字列だけです");
+        }
+        self.prefs_load();
+        let p = self.prefs.as_mut().unwrap();
+        match p.iter_mut().find(|(k, _)| *k == key) {
+            Some(e) => e.1 = a[1].clone(),
+            None => p.push((key, a[1].clone())),
+        }
+        self.prefs_save()
+    }
+
+    fn gfx(&mut self, name: &str, a: &[Value]) {
+        if self.opts.gfx_log {
+            let args: Vec<String> = a.iter().map(|v| v.to_display()).collect();
+            eprintln!("[gfx] {} {}", name, args.join(", "));
+        }
+    }
+
+    pub fn builtin(&mut self, name: &str, a: Vec<Value>, is_stmt: bool) -> R<Option<Value>> {
+        let ok = |v: Value| Ok(Some(v));
+        match name {
+            // ---- strings ----
+            "LEN" => {
+                argc(&a, 1, 1, name)?;
+                match &a[0] {
+                    Value::Str(s) => ok(Value::Int(s.chars().count() as i64)),
+                    Value::Array(x) => ok(Value::Int(x.borrow().len() as i64)),
+                    Value::Dict(x) => ok(Value::Int(x.borrow().len() as i64)),
+                    v => rt(E_TYPE, format!("LEN に{}は使えません", v.type_name())),
+                }
+            }
+            "LEFT$" | "RIGHT$" => {
+                argc(&a, 2, 2, name)?;
+                let s: Vec<char> = string(&a, 0, name)?.chars().collect();
+                let n = int(&a, 1, name)?;
+                if n < 0 {
+                    return rt(E_ARG, "長さに負の値は使えません");
+                }
+                let n = (n as usize).min(s.len());
+                let r: String = if name == "LEFT$" { s[..n].iter().collect() } else { s[s.len() - n..].iter().collect() };
+                ok(Value::str(&r))
+            }
+            "MID$" => {
+                argc(&a, 2, 3, name)?;
+                let s: Vec<char> = string(&a, 0, name)?.chars().collect();
+                let p = int(&a, 1, name)?;
+                if p < 0 {
+                    return rt(E_ARG, "位置に負の値は使えません");
+                }
+                let p = (p as usize).min(s.len());
+                let n = if a.len() == 3 { int(&a, 2, name)? } else { (s.len() - p) as i64 };
+                if n < 0 {
+                    return rt(E_ARG, "長さに負の値は使えません");
+                }
+                let e = (p + n as usize).min(s.len());
+                ok(Value::str(&s[p..e].iter().collect::<String>()))
+            }
+            "INSTR" => {
+                argc(&a, 2, 3, name)?;
+                let s: Vec<char> = string(&a, 0, name)?.chars().collect();
+                let t: Vec<char> = string(&a, 1, name)?.chars().collect();
+                let st = if a.len() == 3 { int(&a, 2, name)?.max(0) as usize } else { 0 };
+                let mut r = -1i64;
+                if t.len() <= s.len() {
+                    for i in st..=(s.len() - t.len()) {
+                        if s[i..i + t.len()] == t[..] {
+                            r = i as i64;
+                            break;
+                        }
+                    }
+                }
+                ok(Value::Int(r))
+            }
+            "UPPER$" => { argc(&a, 1, 1, name)?; ok(Value::str(&string(&a, 0, name)?.to_uppercase())) }
+            "LOWER$" => { argc(&a, 1, 1, name)?; ok(Value::str(&string(&a, 0, name)?.to_lowercase())) }
+            "CHR$" => {
+                argc(&a, 1, 1, name)?;
+                match char::from_u32(int(&a, 0, name)? as u32) {
+                    Some(c) => ok(Value::str(&c.to_string())),
+                    None => rt(E_ARG, "CHR$ のコードが不正です"),
+                }
+            }
+            "ASC" => {
+                argc(&a, 1, 1, name)?;
+                match string(&a, 0, name)?.chars().next() {
+                    Some(c) => ok(Value::Int(c as i64)),
+                    None => rt(E_ARG, "ASC に空文字列は使えません"),
+                }
+            }
+            "STR$" => {
+                argc(&a, 1, 1, name)?;
+                ok(Value::str(&a[0].to_display()))
+            }
+            "VAL" => {
+                argc(&a, 1, 1, name)?;
+                let s = string(&a, 0, name)?;
+                let t = s.trim();
+                let up = t.to_uppercase();
+                let v = if let Some(h) = up.strip_prefix("&H") {
+                    i64::from_str_radix(h, 16).map(Value::Int).unwrap_or(Value::Int(0))
+                } else if let Some(b) = up.strip_prefix("&B") {
+                    i64::from_str_radix(b, 2).map(Value::Int).unwrap_or(Value::Int(0))
+                } else if let Ok(i) = t.parse::<i64>() {
+                    Value::Int(i)
+                } else if let Ok(r) = t.parse::<f64>() {
+                    Value::Real(r)
+                } else {
+                    Value::Int(0)
+                };
+                ok(v)
+            }
+            "SPLIT" => {
+                argc(&a, 2, 2, name)?;
+                let s = string(&a, 0, name)?;
+                let sep = string(&a, 1, name)?;
+                let parts: Vec<Value> = if sep.is_empty() {
+                    s.chars().map(|c| Value::str(&c.to_string())).collect()
+                } else {
+                    s.split(&*sep).map(Value::str).collect()
+                };
+                ok(Value::array(parts))
+            }
+            "JOIN$" => {
+                argc(&a, 2, 2, name)?;
+                let x = arr(&a, 0, name)?;
+                let sep = string(&a, 1, name)?;
+                let parts: Vec<String> = x.borrow().iter().map(|v| v.to_display()).collect();
+                ok(Value::str(&parts.join(&sep)))
+            }
+            "FORMAT$" => {
+                if a.is_empty() {
+                    return rt(E_ARG, "FORMAT$ に書式が必要です");
+                }
+                let f: Vec<char> = string(&a, 0, name)?.chars().collect();
+                let mut out = String::new();
+                let mut ai = 1;
+                let mut i = 0;
+                while i < f.len() {
+                    if f[i] != '%' {
+                        out.push(f[i]);
+                        i += 1;
+                        continue;
+                    }
+                    i += 1;
+                    if i < f.len() && f[i] == '%' {
+                        out.push('%');
+                        i += 1;
+                        continue;
+                    }
+                    let st = i;
+                    while i < f.len() && !f[i].is_ascii_alphabetic() {
+                        i += 1;
+                    }
+                    if i >= f.len() {
+                        return rt(E_ARG, "FORMAT$ の書式が不完全です");
+                    }
+                    let spec: String = f[st..i].iter().collect();
+                    let conv = f[i];
+                    i += 1;
+                    let v = match a.get(ai) {
+                        Some(v) => v.clone(),
+                        None => return rt(E_ARG, "FORMAT$ の引数が足りません"),
+                    };
+                    ai += 1;
+                    out.push_str(&format_one(&spec, conv, &v)?);
+                }
+                ok(Value::str(&out))
+            }
+            _ => {
+                let _ = is_stmt;
+                Ok(None)
+            }
+        }
+    }
+}
+
+fn escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n")
+}
+
+fn unescape(s: &str) -> String {
+    let mut out = String::new();
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c == '\\' {
+            match it.next() {
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some(o) => out.push(o),
+                None => {}
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
