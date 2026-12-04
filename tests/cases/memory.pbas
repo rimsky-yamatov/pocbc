@@ -1,0 +1,22 @@
+DEF MAIN
+  TRY
+    DIM BIG%[9000000]
+    PRINT "ALLOCATED"
+  CATCH M$, C%
+    PRINT "NO MEMORY", C%, C% == #E_MEMORY
+  ENDTRY
+  DIM OK%[1000]
+  PRINT LEN(OK%)
+  VAR S$ = "X"
+  VAR N% = 0
+  TRY
+    DIM KEEP%[1]
+    KEEP%[0] = 0
+    WHILE TRUE
+      PUSH KEEP%, [1, 2, 3, 4, 5, 6, 7, 8]
+      N% += 1
+    WEND
+  CATCH M$, C%
+    PRINT "PUSH LIMIT", C%
+  ENDTRY
+END
