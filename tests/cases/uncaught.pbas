@@ -1,0 +1,5 @@
+DEF MAIN
+  PRINT "BEFORE"
+  VAR Z% = 0
+  PRINT 10 DIV Z%
+END
