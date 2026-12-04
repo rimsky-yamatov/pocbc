@@ -1,0 +1,21 @@
+USE "util.pbas" AS UTIL
+
+DEF MAIN
+  VAR E AS UTIL.ENEMY
+  E = UTIL.ENEMY(UTIL.#MAXHP, "BAT")
+  E.HP% = UTIL.CLAMP%(E.HP% + 100, 0, 120)
+  PRINT UTIL.CLAMP%(5, 0, 10), UTIL.CLAMP%(-3, 0, 10), E.HP%, E.NAME$, UTIL.#MAXHP
+  PRINT "BEST=" + STR$(PREF("best", 0))
+  PREF "best", 42
+  PRINT "BEST=" + STR$(PREF("best", 0))
+  SAVE "a.txt", "SAVED"
+  PRINT LOAD$("a.txt"), EXISTS("a.txt")
+  FILEDEL "a.txt"
+  PRINT EXISTS("a.txt")
+  TRY
+    PRINT LOAD$("../x")
+  CATCH M$, C%
+    PRINT "BLOCKED", C% == #E_ARG
+  ENDTRY
+  PREFDEL "best"
+END

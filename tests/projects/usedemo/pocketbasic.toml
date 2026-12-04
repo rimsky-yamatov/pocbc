@@ -1,0 +1,7 @@
+[app]
+name = "UseDemo"
+id = "com.example.usedemo"
+version = "0.1.0"
+orientation = "portrait"
+screen = [360, 640]
+entry = "src/main.pbas"
