@@ -4,6 +4,11 @@ version = "0.2.0"
 edition = "2021"
 description = "PocketBasic language implementation (pocbc)"
 license = "MIT"
+rust-version = "1.75"
+repository = "https://github.com/rimsky-yamatov/pocbc"
+readme = "README.md"
+keywords = ["basic", "language", "interpreter", "smilebasic"]
+categories = ["compilers"]
 
 [lib]
 name = "pocbc"
