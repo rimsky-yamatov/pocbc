@@ -1,4 +1,5 @@
 //! pocbc: PocketBasic language implementation.
+pub mod alloc;
 pub mod ast;
 pub mod builtins;
 pub mod interp;
@@ -7,6 +8,9 @@ pub mod parser;
 pub mod project;
 pub mod strict;
 pub mod value;
+
+#[global_allocator]
+static GLOBAL: alloc::CountingAlloc = alloc::CountingAlloc;
 
 use std::cell::RefCell;
 use std::io::Write;
