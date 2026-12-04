@@ -575,6 +575,57 @@ impl Interp {
                 let keys: Vec<Value> = d.borrow().keys().iter().map(|k| Value::str(k)).collect();
                 ok(Value::array(keys))
             }
+            // ---- storage ----
+            "PREF" => {
+                argc(&a, 2, 2, name)?;
+                let key = string(&a, 0, name)?.to_string();
+                self.prefs_load();
+                let found = self.prefs.as_ref().unwrap().iter().find(|(k, _)| *k == key).map(|(_, v)| v.clone());
+                let r = match (found, &a[1]) {
+                    (Some(Value::Int(i)), Value::Int(_)) => Value::Int(i),
+                    (Some(Value::Real(r)), Value::Int(_)) => Value::Int(real_to_int(r)?),
+                    (Some(Value::Int(i)), Value::Real(_)) => Value::Real(i as f64),
+                    (Some(Value::Real(r)), Value::Real(_)) => Value::Real(r),
+                    (Some(Value::Str(s)), Value::Str(_)) => Value::Str(s),
+                    _ => a[1].clone(),
+                };
+                ok(r)
+            }
+            "PREFDEL" => {
+                argc(&a, 1, 1, name)?;
+                let key = string(&a, 0, name)?.to_string();
+                self.prefs_load();
+                self.prefs.as_mut().unwrap().retain(|(k, _)| *k != key);
+                self.prefs_save()?;
+                ok(Value::Int(0))
+            }
+            "SAVE" => {
+                argc(&a, 2, 2, name)?;
+                let p = safe_path(&self.opts.data_dir, &string(&a, 0, name)?)?;
+                let text = string(&a, 1, name)?;
+                if let Some(dir) = p.parent() {
+                    std::fs::create_dir_all(dir).or_else(|e| rt(E_IO, format!("SAVE に失敗しました: {}", e)))?;
+                }
+                std::fs::write(&p, text.as_bytes()).or_else(|e| rt(E_IO, format!("SAVE に失敗しました: {}", e)))?;
+                ok(Value::Int(0))
+            }
+            "LOAD$" => {
+                argc(&a, 1, 1, name)?;
+                let p = safe_path(&self.opts.data_dir, &string(&a, 0, name)?)?;
+                let s = std::fs::read_to_string(&p).or_else(|e| rt(E_IO, format!("LOAD$ に失敗しました: {}", e)))?;
+                ok(Value::str(&s))
+            }
+            "EXISTS" => {
+                argc(&a, 1, 1, name)?;
+                let p = safe_path(&self.opts.data_dir, &string(&a, 0, name)?)?;
+                ok(Value::bool(p.is_file()))
+            }
+            "FILEDEL" => {
+                argc(&a, 1, 1, name)?;
+                let p = safe_path(&self.opts.data_dir, &string(&a, 0, name)?)?;
+                std::fs::remove_file(&p).or_else(|e| rt(E_IO, format!("FILEDEL に失敗しました: {}", e)))?;
+                ok(Value::Int(0))
+            }
             _ => {
                 let _ = is_stmt;
                 Ok(None)
