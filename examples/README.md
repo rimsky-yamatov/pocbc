@@ -1,0 +1,24 @@
+# examples
+
+| ファイル | 内容 |
+|---|---|
+| `hello.pbas` | 最小のプログラム |
+| `fizzbuzz.pbas` | FOR / IF / MOD |
+| `primes.pbas` | 配列・WHILE・OUT 引数 |
+| `wordcount.pbas` | SPLIT・辞書・SORT・FORMAT$ |
+| `structs.pbas` | STRUCT(値型)・REF・既定値・構造体の配列 |
+| `errors.pbas` | TRY / CATCH / THROW・ネスト・伝播 |
+| `gosub.pbas` | GOTO / GOSUB / RETURN |
+| `ball.pbas` | 仕様書のサンプル(跳ね返るボール) |
+| `shapes.pbas` | 描画命令。`--screenshot` で PNG を保存 |
+| `lifecycle.pbas` + `lifecycle.script` | タッチ入力と ON PAUSE / RESUME / BACK |
+| `tapbubbles/` | USE・STRUCT・タッチ・PREF を使ったゲーム(プロジェクト形式) |
+
+```
+pocbc run examples/fizzbuzz.pbas
+pocbc run --frames 60 --fast --screenshot ball.png examples/ball.pbas
+pocbc run --fast --script examples/lifecycle.script examples/lifecycle.pbas
+cd examples/tapbubbles && pocbc run --fast --script input.script
+```
+
+`expected/` は `cargo test` が照合する期待出力です。
