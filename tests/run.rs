@@ -269,3 +269,78 @@ fn example_tapbubbles_project() {
     // builds to .pbc too
     assert!(Command::new(bin()).arg("build").current_dir(&d).output().unwrap().status.success());
 }
+
+#[test]
+fn android_project_generation() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/tapbubbles");
+    let d = tmpdir("android");
+    copy_dir(&ex, &d);
+    fs::write(d.join("assets/tap.txt"), "asset").unwrap();
+    // fake prebuilt runtime libraries
+    let libs = d.join("libs/arm64-v8a");
+    fs::create_dir_all(&libs).unwrap();
+    fs::write(libs.join("libpocbc.so"), b"\x7fELF").unwrap();
+    let o = Command::new(bin()).args(["android", "--jnilibs"]).arg(d.join("libs")).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let out = d.join("build/android");
+    let gradle = fs::read_to_string(out.join("app/build.gradle.kts")).unwrap();
+    assert!(gradle.contains("applicationId = \"com.example.tapbubbles\"") && gradle.contains("versionCode = 100"));
+    let manifest = fs::read_to_string(out.join("app/src/main/AndroidManifest.xml")).unwrap();
+    assert!(manifest.contains("android:screenOrientation=\"portrait\""));
+    let pbc = fs::read(out.join("app/src/main/assets/app.pbc")).unwrap();
+    assert_eq!(&pbc[..4], b"PBC1");
+    assert_eq!(fs::read_to_string(out.join("app/src/main/assets/tap.txt")).unwrap(), "asset");
+    assert!(out.join("app/src/main/jniLibs/arm64-v8a/libpocbc.so").is_file());
+    // no template placeholder may survive
+    for rel in ["app/build.gradle.kts", "app/src/main/AndroidManifest.xml", "app/src/main/res/values/strings.xml", "app/src/main/res/values/pocbc.xml"] {
+        assert!(!fs::read_to_string(out.join(rel)).unwrap().contains("{{"), "{}", rel);
+    }
+    // the generated app runs on the host layer: its pbc is the same image `run` accepts
+    let o = Command::new(bin()).args(["run", "--fast", "--script", "input.script"]).arg(out.join("app/src/main/assets/app.pbc")).current_dir(&d).output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("FINAL\t30"), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn android_helpers_and_bad_ids() {
+    use pocbc::androidgen::*;
+    assert!(valid_application_id("com.example.app") && valid_application_id("a.b_c"));
+    assert!(!valid_application_id("app") && !valid_application_id("com.1abc") && !valid_application_id("com..x") && !valid_application_id("com.ex-ample.app"));
+    assert_eq!(version_code("0.1.0").unwrap(), 100);
+    assert_eq!(version_code("1.2.3").unwrap(), 10203);
+    assert_eq!(version_code("0.0.0").unwrap(), 1);
+    assert!(version_code("beta").is_err());
+    assert_eq!(orientation("landscape"), "landscape");
+    assert_eq!(orientation("auto"), "fullSensor");
+    assert_eq!(orientation("portrait"), "portrait");
+    // invalid id is rejected by the CLI
+    let d = tmpdir("androidbad");
+    let o = Command::new(bin()).args(["new", "p"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success());
+    let toml = d.join("p/pocketbasic.toml");
+    let t = fs::read_to_string(&toml).unwrap().replace("com.example.p", "notvalid");
+    fs::write(&toml, t).unwrap();
+    let o = Command::new(bin()).arg("android").current_dir(d.join("p")).output().unwrap();
+    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("applicationId"));
+}
+
+#[test]
+fn kotlin_bridge_matches_native_exports() {
+    // every `external fun` in NativeBridge.kt must have a JNI export in ffi.rs with the same arity
+    let kt = include_str!("../android/template/app/src/main/kotlin/dev/pocbc/runtime/NativeBridge.kt");
+    let rs = include_str!("../src/ffi.rs");
+    let mut n = 0;
+    for line in kt.lines().filter(|l| l.contains("external fun")) {
+        let name = line.split("external fun ").nth(1).unwrap().split('(').next().unwrap();
+        let params = line.split('(').nth(1).unwrap().split(')').next().unwrap();
+        let kt_arity = if params.trim().is_empty() { 0 } else { params.split(',').count() };
+        let sym = format!("Java_dev_pocbc_runtime_NativeBridge_{}", name);
+        let at = rs.find(&format!("jni!({},", sym)).unwrap_or_else(|| panic!("missing JNI export {}", sym));
+        let sig = &rs[at..at + rs[at..].find("->").unwrap()];
+        // (env, cls, a: T, b: U ...): count the typed parameters after `cls`
+        let rs_params = sig.split(", cls").nth(1).unwrap().trim_start_matches(',').trim();
+        let rs_arity = if rs_params.trim_start_matches(')').trim().is_empty() { 0 } else { rs_params.matches(':').count() };
+        assert_eq!(kt_arity, rs_arity, "arity mismatch for {}", name);
+        n += 1;
+    }
+    assert_eq!(n, 16);
+}
