@@ -158,3 +158,54 @@ fn screenshot_renders_shapes() {
     Command::new(bin()).args(["run", "--fast", "--frames", "2", "--screenshot"]).arg(&png).arg(&ex).output().unwrap();
     assert_eq!(&fs::read(&png).unwrap()[1..4], b"PNG");
 }
+
+#[test]
+fn bytecode_roundtrip_all_sources() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut n = 0;
+    for dir in ["tests/cases", "examples"] {
+        for e in fs::read_dir(root.join(dir)).unwrap() {
+            let p = e.unwrap().path();
+            if p.extension().map(|x| x != "pbas").unwrap_or(true) {
+                continue;
+            }
+            let src = fs::read_to_string(&p).unwrap();
+            let ast = pocbc::parser::parse(&src).unwrap_or_else(|e| panic!("{}: {}", p.display(), e));
+            let img = pocbc::bytecode::encode(&[("main.pbas".to_string(), ast.clone())], "meta");
+            let back = pocbc::bytecode::decode(&img).unwrap_or_else(|e| panic!("{}: {}", p.display(), e));
+            assert_eq!(format!("{:?}", back.modules[0].1), format!("{:?}", ast), "roundtrip differs for {}", p.display());
+            assert_eq!(back.meta, "meta");
+            n += 1;
+        }
+    }
+    assert!(n >= 8);
+}
+
+#[test]
+fn pbc_has_no_source_and_runs_identically() {
+    let d = tmpdir("pbc");
+    let proj = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/projects/usedemo");
+    for rel in ["pocketbasic.toml", "src/main.pbas", "src/util.pbas"] {
+        let to = d.join(rel);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(proj.join(rel), to).unwrap();
+    }
+    let run = |args: &[&str]| Command::new(bin()).args(args).current_dir(&d).output().unwrap();
+    assert!(run(&["build", "-o", "app.pbc"]).status.success());
+    let img = fs::read(d.join("app.pbc")).unwrap();
+    assert_eq!(&img[..4], b"PBC1");
+    assert!(["PRINT", "CATCH", "ENDTRY", "USE \""].iter().all(|k| !String::from_utf8_lossy(&img).contains(k)), "source text must not be embedded");
+    let from_src = run(&["run", "--fast", "."]);
+    let from_pbc = run(&["run", "--fast", "app.pbc"]);
+    assert!(from_src.status.success() && from_pbc.status.success());
+    assert_eq!(from_src.stdout, from_pbc.stdout);
+    let dump = run(&["dump", "app.pbc"]);
+    let t = String::from_utf8_lossy(&dump.stdout).to_string();
+    assert!(t.contains("DEF MAIN") && t.contains("DEF CLAMP%") && t.contains("util.pbas"), "{}", t);
+    // corrupt images are rejected, not crashed on
+    let mut bad = img.clone();
+    bad.truncate(img.len() / 2);
+    fs::write(d.join("bad.pbc"), &bad).unwrap();
+    let o = run(&["run", "bad.pbc"]);
+    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("壊れた"));
+}
