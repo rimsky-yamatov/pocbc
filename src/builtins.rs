@@ -454,6 +454,11 @@ impl Interp {
                 let n = if a.is_empty() { 1 } else { int(&a, 0, name)?.max(0) as u64 };
                 let _ = self.out.flush();
                 self.frame_count += n;
+                for t in self.input.touch.iter_mut() {
+                    t.down = false;
+                    t.up = false;
+                }
+                self.apply_script()?;
                 if self.frame_count % 60 == 0 {
                     self.check_cycles();
                 }
@@ -631,18 +636,34 @@ impl Interp {
                 ok(Value::Int(0))
             }
             // ---- input (idle in the headless host) ----
-            "TOUCH" => ok(Value::array(vec![Value::Int(0), Value::Int(0), Value::Int(0)])),
+            "TOUCH" => {
+                argc(&a, 1, 1, name)?;
+                let id = int(&a, 0, name)?;
+                if !(0..10).contains(&id) {
+                    return rt(E_ARG, "タッチIDは 0〜9 です");
+                }
+                let t = &self.input.touch[id as usize];
+                ok(Value::array(vec![Value::Int(t.active as i64), Value::Int(t.x as i64), Value::Int(t.y as i64)]))
+            }
             "TOUCHDOWN" | "TOUCHUP" => {
                 argc(&a, 1, 1, name)?;
                 let id = int(&a, 0, name)?;
                 if !(0..10).contains(&id) {
                     return rt(E_ARG, "タッチIDは 0〜9 です");
                 }
-                ok(Value::Int(0))
+                let t = &self.input.touch[id as usize];
+                ok(Value::bool(if name == "TOUCHDOWN" { t.down } else { t.up }))
             }
-            "TOUCHCOUNT" | "BUTTON" => ok(Value::Int(0)),
-            "KEYBOARD" => ok(Value::str("")),
-            "ACCEL" | "GYRO" => ok(Value::array(vec![Value::Real(0.0), Value::Real(0.0), Value::Real(0.0)])),
+            "TOUCHCOUNT" => ok(Value::Int(self.input.touch.iter().filter(|t| t.active).count() as i64)),
+            "BUTTON" => ok(Value::Int(0)),
+            "KEYBOARD" => {
+                let k = std::mem::take(&mut self.input.key);
+                ok(Value::str(&k))
+            }
+            "ACCEL" | "GYRO" => {
+                let (x, y, z) = if name == "ACCEL" { self.input.accel } else { (0.0, 0.0, 0.0) };
+                ok(Value::array(vec![Value::Real(x), Value::Real(y), Value::Real(z)]))
+            }
             "SAFEAREA" => ok(Value::array(vec![Value::Int(0), Value::Int(0), Value::Int(0), Value::Int(0)])),
             "RGB" => {
                 argc(&a, 3, 4, name)?;

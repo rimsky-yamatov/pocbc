@@ -47,13 +47,15 @@ pub struct Options {
     pub watchdog: bool,
     pub warn_cycles: bool,
     pub data_dir: PathBuf,
+    /// input script text (see script.rs)
+    pub script: Option<String>,
     /// heap limit in bytes (spec: 128MB); exceeding it raises #E_MEMORY
     pub memory_limit: usize,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { max_frames: None, fast: false, gfx_log: false, watchdog: true, warn_cycles: false, data_dir: PathBuf::from(".pocbc"), memory_limit: 128 * 1024 * 1024 }
+        Options { max_frames: None, fast: false, gfx_log: false, watchdog: true, warn_cycles: false, data_dir: PathBuf::from(".pocbc"), script: None, memory_limit: 128 * 1024 * 1024 }
     }
 }
 
@@ -88,6 +90,22 @@ pub struct Module {
     pub stmts: Rc<Vec<Stmt>>,
 }
 
+#[derive(Default, Clone)]
+pub struct Touch {
+    pub active: bool,
+    pub x: f64,
+    pub y: f64,
+    pub down: bool,
+    pub up: bool,
+}
+
+#[derive(Default)]
+pub struct Input {
+    pub touch: [Touch; 10],
+    pub key: String,
+    pub accel: (f64, f64, f64),
+}
+
 pub struct Frame {
     pub locals: HashMap<String, Value>,
     pub gdecl: HashSet<String>,
@@ -120,6 +138,9 @@ pub struct Interp {
     pub prefs: Option<Vec<(String, Value)>>,
     pub slow_warned: bool,
     pub cycle_warned: bool,
+    pub input: Input,
+    pub script: Vec<(u64, crate::script::Cmd)>,
+    pub script_pos: usize,
     sources: HashMap<String, String>,
     loaded: HashMap<String, usize>,
 }
@@ -332,9 +353,15 @@ impl Interp {
             prefs: None,
             slow_warned: false,
             cycle_warned: false,
+            input: Input::default(),
+            script: Vec::new(),
+            script_pos: 0,
             sources: bundle.files.iter().map(|f| (f.path.clone(), f.source.clone())).collect(),
             loaded: HashMap::new(),
         };
+        if let Some(t) = &it.opts.script {
+            it.script = crate::script::parse(t)?;
+        }
         let entry = bundle.files.first().ok_or("ソースファイルがありません")?.path.clone();
         let mut stack = Vec::new();
         it.load_module(&entry, &mut stack)?;
@@ -471,6 +498,9 @@ impl Interp {
 
     /// Run top-level statements of every module, then MAIN.
     pub fn run(&mut self) -> Result<(), String> {
+        if let Err(e) = self.apply_script() {
+            return self.finish_err(0, e);
+        }
         let order = self.order.clone();
         for m in order {
             let stmts = self.modules[m].stmts.clone();
@@ -1252,6 +1282,63 @@ impl Interp {
     pub fn mem_check(&self, extra: usize) -> R<()> {
         if crate::alloc::used().saturating_add(extra) > self.opts.memory_limit {
             return rt(E_MEMORY, "メモリ不足です(上限 128MB)");
+        }
+        Ok(())
+    }
+
+    /// Apply scripted input events due at the current frame. Called once before the program
+    /// starts and after every VSYNC.
+    pub fn apply_script(&mut self) -> R<()> {
+        use crate::script::Cmd;
+        while self.script_pos < self.script.len() && self.script[self.script_pos].0 <= self.frame_count {
+            let cmd = self.script[self.script_pos].1.clone();
+            self.script_pos += 1;
+            match cmd {
+                Cmd::Down(i, x, y) => {
+                    let t = &mut self.input.touch[i];
+                    t.active = true;
+                    t.down = true;
+                    t.x = x;
+                    t.y = y;
+                }
+                Cmd::Move(i, x, y) => {
+                    let t = &mut self.input.touch[i];
+                    t.x = x;
+                    t.y = y;
+                }
+                Cmd::Up(i) => {
+                    let t = &mut self.input.touch[i];
+                    if t.active {
+                        t.active = false;
+                        t.up = true;
+                    }
+                }
+                Cmd::Key(k) => self.input.key = k,
+                Cmd::Accel(x, y, z) => self.input.accel = (x, y, z),
+                Cmd::Pause => self.fire_event("PAUSE")?,
+                Cmd::Resume => self.fire_event("RESUME")?,
+                Cmd::Back => self.fire_event("BACK")?,
+            }
+        }
+        Ok(())
+    }
+
+    /// Lifecycle events (spec ch.11). Unconsumed BACK ends the app (Android behaviour).
+    pub fn fire_event(&mut self, ev: &str) -> R<()> {
+        let h = self.handlers.get(ev).cloned();
+        let started = Instant::now();
+        let mut consumed = false;
+        if let Some((m, name)) = h {
+            if let Some(f) = self.find_func(m, &name) {
+                let v = self.call_user(&f, &[])?;
+                consumed = matches!(v, Value::Int(i) if i != 0) || matches!(v, Value::Real(r) if r != 0.0);
+            }
+        }
+        if ev == "PAUSE" && started.elapsed().as_secs() >= 1 {
+            eprintln!("警告: ON PAUSE の処理は1秒以内に終えてください");
+        }
+        if ev == "BACK" && !consumed {
+            return Err(Box::new(RtErr { code: 0, msg: "back".into(), line: 0, halt: true, fatal: false }));
         }
         Ok(())
     }
