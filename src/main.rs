@@ -15,6 +15,7 @@ const HELP: &str = "pocbc - PocketBasic 処理系 (v0.2)
 
 run のオプション:
   --frames N       VSYNC を N 回通ったら正常終了する
+  --script FILE    タッチ・イベントの入力スクリプトを与える(src/script.rs 参照)
   --fast           VSYNC / WAIT で待たない
   --gfx-log        描画・音・UI命令を標準エラーに出力する
   --no-watchdog    5秒の強制停止を無効にする
@@ -84,6 +85,11 @@ fn cmd_run(args: &[String]) {
             "--frames" => {
                 i += 1;
                 opts.max_frames = Some(args.get(i).and_then(|s| s.parse().ok()).unwrap_or_else(|| fail("--frames には数値が必要です")));
+            }
+            "--script" => {
+                i += 1;
+                let f = args.get(i).unwrap_or_else(|| fail("--script にはファイル名が必要です"));
+                opts.script = Some(fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("{}: {}", f, e))));
             }
             "--fast" => opts.fast = true,
             "--gfx-log" => opts.gfx_log = true,
