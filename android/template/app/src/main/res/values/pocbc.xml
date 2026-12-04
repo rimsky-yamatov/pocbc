@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- logical resolution from pocketbasic.toml (the program may change it with XSCREEN) -->
+    <integer name="pocbc_screen_w">{{SCREEN_W}}</integer>
+    <integer name="pocbc_screen_h">{{SCREEN_H}}</integer>
+</resources>
