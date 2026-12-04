@@ -5,6 +5,7 @@ pub mod interp;
 pub mod lexer;
 pub mod parser;
 pub mod project;
+pub mod strict;
 pub mod value;
 
 use std::cell::RefCell;

@@ -350,6 +350,9 @@ impl Interp {
         }
         let src = self.sources.get(path).cloned().ok_or_else(|| format!("USE したファイルが見つかりません: {}", path))?;
         let stmts = parser::parse(&src).map_err(|e| format!("{}:{}", path, e))?;
+        if stmts.iter().any(|s| matches!(s.kind, StmtKind::OptionStrict)) {
+            crate::strict::check(&stmts).map_err(|e| format!("{}:{}", path, e))?;
+        }
         let idx = self.modules.len();
         self.modules.push(Module { path: path.to_string(), stmts: Rc::new(stmts), ..Default::default() });
         stack.push(path.to_string());
