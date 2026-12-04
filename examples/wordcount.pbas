@@ -1,0 +1,14 @@
+' 単語の出現数: SPLIT・辞書・KEYS$・SORT
+DEF MAIN
+  VAR TEXT$ = "the quick brown fox jumps over the lazy dog the end"
+  DIM COUNT%{}
+  FOR W$ IN SPLIT(TEXT$, " ")
+    COUNT%{W$} = GET(COUNT%, W$, 0) + 1
+  NEXT
+  VAR KS$ = KEYS$(COUNT%)
+  SORT KS$
+  FOR K$ IN KS$
+    PRINT FORMAT$("%-6s %d", K$, COUNT%{K$})
+  NEXT
+  PRINT "UNIQUE:", LEN(COUNT%)
+END
