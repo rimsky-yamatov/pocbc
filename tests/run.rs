@@ -1,0 +1,107 @@
+//! Integration tests: golden-file cases + CLI behaviour.
+use pocbc::interp::Options;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_pocbc")
+}
+
+fn tmpdir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("pocbc-test-{}-{}", name, std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn golden_cases() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases");
+    let mut n = 0;
+    for e in fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().map(|x| x != "pbas").unwrap_or(true) {
+            continue;
+        }
+        let src = fs::read_to_string(&p).unwrap();
+        let opts = Options { fast: true, data_dir: tmpdir("golden"), ..Options::default() };
+        let res = pocbc::run_source(&src, opts);
+        let (out, err) = match res {
+            Ok(o) => (o, None),
+            Err((o, e)) => (o, Some(e)),
+        };
+        let exp_out = fs::read_to_string(p.with_extension("out")).unwrap_or_default();
+        assert_eq!(out, exp_out, "stdout mismatch in {}", p.display());
+        let exp_err = fs::read_to_string(p.with_extension("err")).ok();
+        assert_eq!(err.map(|e| e.trim().to_string()), exp_err.map(|e| e.trim().to_string()), "error mismatch in {}", p.display());
+        n += 1;
+    }
+    assert!(n >= 5, "expected golden cases, found {}", n);
+}
+
+#[test]
+fn cli_new_run_build_pack() {
+    let d = tmpdir("cli");
+    let run = |args: &[&str], cwd: &Path| Command::new(bin()).args(args).current_dir(cwd).output().unwrap();
+    assert!(run(&["new", "demo"], &d).status.success());
+    let proj = d.join("demo");
+    assert!(proj.join("pocketbasic.toml").is_file() && proj.join("src/main.pbas").is_file());
+    let o = run(&["run", "--fast"], &proj);
+    assert!(o.status.success());
+    assert!(String::from_utf8_lossy(&o.stdout).contains("HELLO, POCKETBASIC!"));
+    let o = run(&["build"], &proj);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let pbc = proj.join("build/demo.pbc");
+    let bytes = fs::read(&pbc).unwrap();
+    assert_eq!(&bytes[..4], b"PBC1");
+    let o = run(&["run", "--fast", pbc.to_str().unwrap()], &proj);
+    assert!(String::from_utf8_lossy(&o.stdout).contains("HELLO, POCKETBASIC!"));
+    let o = run(&["pack"], &proj);
+    assert!(o.status.success());
+    assert_eq!(&fs::read(proj.join("build/demo.zip")).unwrap()[..2], b"PK");
+}
+
+#[test]
+fn cli_use_project_and_errors() {
+    let proj = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/projects/usedemo");
+    let tmp = tmpdir("use");
+    // copy to temp so .pocbc data does not pollute the repo
+    for rel in ["pocketbasic.toml", "src/main.pbas", "src/util.pbas"] {
+        let to = tmp.join(rel);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(proj.join(rel), to).unwrap();
+    }
+    let o = Command::new(bin()).args(["run", "--fast"]).arg(&tmp).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert!(out.starts_with("5\t0\t120\tBAT\t50\n"), "{}", out);
+    assert!(out.contains("BEST=42"));
+    // name collision is a build error naming both files
+    fs::write(tmp.join("src/a.pbas"), "COMMON DEF F%()\nRETURN 1\nEND\n").unwrap();
+    fs::write(tmp.join("src/b.pbas"), "COMMON DEF F%()\nRETURN 2\nEND\n").unwrap();
+    fs::write(tmp.join("src/main.pbas"), "USE \"a.pbas\"\nUSE \"b.pbas\"\nDEF MAIN\nEND\n").unwrap();
+    let o = Command::new(bin()).arg("build").arg(&tmp).output().unwrap();
+    assert!(!o.status.success());
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(e.contains("a.pbas:1") && e.contains("b.pbas:1"), "{}", e);
+    // circular USE
+    fs::write(tmp.join("src/a.pbas"), "USE \"main.pbas\"\n").unwrap();
+    fs::write(tmp.join("src/b.pbas"), "\n").unwrap();
+    let o = Command::new(bin()).arg("build").arg(&tmp).output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stderr).contains("循環"));
+}
+
+#[test]
+fn frame_limit_and_watchdog() {
+    let src = "DEF MAIN\n WHILE TRUE\n VSYNC 1\n WEND\nEND\n";
+    let opts = Options { fast: true, max_frames: Some(5), data_dir: tmpdir("fl"), ..Options::default() };
+    assert!(pocbc::run_source(src, opts).is_ok());
+}
+
+#[test]
+fn syntax_error_reports_line() {
+    let r = pocbc::run_source("PRINT 1\nIF THEN\n", Options::default());
+    let e = r.unwrap_err().1;
+    assert!(e.starts_with("main.pbas:2:") && e.contains("構文エラー"), "{}", e);
+}
