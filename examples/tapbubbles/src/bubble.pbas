@@ -1,0 +1,16 @@
+' シャボン玉のデータと判定(USE で名前空間付きで読み込まれる)
+COMMON CONST #MAXB = 8
+
+COMMON STRUCT BUBBLE
+  X, Y, R, SPD
+  ALIVE%
+ENDSTRUCT
+
+COMMON DEF MAKE(W) OUT B AS BUBBLE
+  B = BUBBLE(RND(W - 40) + 20, -20, 16 + RND(10), 1 + RNDF() * 2, TRUE)
+END
+
+COMMON DEF HITS%(B AS BUBBLE, PX%, PY%)
+  VAR DX = B.X - PX%, DY = B.Y - PY%
+  RETURN B.ALIVE% AND (DX * DX + DY * DY <= B.R * B.R)
+END

@@ -1,0 +1,53 @@
+OPTION STRICT
+USE "bubble.pbas" AS BB
+
+DEF MAIN
+  VAR SCORE% = 0, BEST% = PREF("best", 0), FRAME% = 0
+  VAR T%, X%, Y%
+  DIM BS[BB.#MAXB] AS BB.BUBBLE
+  XSCREEN 360, 640
+  RANDOMIZE 1
+  WHILE FRAME% < 300
+    ' 20フレームごとに空きスロットへ1個生成
+    IF FRAME% MOD 20 == 0 THEN
+      FOR I% = 0 TO BB.#MAXB - 1
+        IF NOT BS[I%].ALIVE% THEN
+          BS[I%] = BB.MAKE(360)
+          BREAK
+        ENDIF
+      NEXT
+    ENDIF
+    ' タップした位置のシャボン玉を割る
+    IF TOUCHDOWN(0) THEN
+      TOUCH 0 OUT T%, X%, Y%
+      FOR I% = 0 TO BB.#MAXB - 1
+        IF BB.HITS%(BS[I%], X%, Y%) THEN
+          BS[I%].ALIVE% = FALSE
+          SCORE% += 10
+          PRINT "POP", I%, SCORE%
+        ENDIF
+      NEXT
+    ENDIF
+    ' 落下
+    FOR I% = 0 TO BB.#MAXB - 1
+      IF BS[I%].ALIVE% THEN
+        BS[I%].Y += BS[I%].SPD
+        IF BS[I%].Y > 660 THEN BS[I%].ALIVE% = FALSE
+      ENDIF
+    NEXT
+    ' 描画
+    GCLS RGB(10, 10, 40)
+    FOR I% = 0 TO BB.#MAXB - 1
+      IF BS[I%].ALIVE% THEN
+        GCIRCLE BS[I%].X, BS[I%].Y, BS[I%].R, #CYAN
+        GCIRCLE BS[I%].X, BS[I%].Y, BS[I%].R - 1, #CYAN
+      ENDIF
+    NEXT
+    GPRINT 8, 8, "SCORE:" + STR$(SCORE%)
+    GPRINT 8, 20, "BEST:" + STR$(BEST%)
+    VSYNC 1
+    FRAME% += 1
+  WEND
+  IF SCORE% > BEST% THEN PREF "best", SCORE% : BEST% = SCORE%
+  PRINT "FINAL", SCORE%, "BEST", BEST%
+END
