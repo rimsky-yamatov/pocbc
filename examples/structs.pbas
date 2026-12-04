@@ -1,0 +1,32 @@
+' STRUCT は値型。REF 引数・構造体の配列・複製
+STRUCT UNIT
+  NAME$
+  HP%
+  POS[]
+ENDSTRUCT
+
+DEF DAMAGE(REF U AS UNIT, AMOUNT% = 1)
+  U.HP% = U.HP% - AMOUNT%
+END
+
+DEF MAIN
+  VAR A AS UNIT
+  A = UNIT("KNIGHT", 10, [1, 2])
+  VAR B AS UNIT
+  B = A
+  B.NAME$ = "CLONE"
+  B.POS[0] = 99
+  DAMAGE A, 3
+  DAMAGE A
+  PRINT A.NAME$, A.HP%, A.POS[0]
+  PRINT B.NAME$, B.HP%, B.POS[0]
+  DIM TEAM[3] AS UNIT
+  FOR I% = 0 TO 2
+    TEAM[I%].NAME$ = "U" + STR$(I%)
+    TEAM[I%].HP% = 5 * (I% + 1)
+  NEXT
+  DAMAGE TEAM[1], 4
+  FOR I% = 0 TO 2
+    PRINT TEAM[I%].NAME$, TEAM[I%].HP%
+  NEXT
+END
