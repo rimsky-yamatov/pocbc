@@ -1,0 +1,34 @@
+VAR G% = 10
+DEF BUMP
+  GLOBAL G%
+  G% += 1
+END
+DEF LOCALONLY
+  PRINT G%
+  G% = 99
+END
+DEF MAIN
+  GLOBAL G%
+  BUMP
+  BUMP()
+  PRINT G%
+  LOCALONLY
+  PRINT G%
+  ' string continuation and multi statements
+  VAR LONG$ = "A" + _
+    "B"
+  PRINT LONG$ : PRINT "X"
+  ' real vs int variables
+  A = 5
+  A# = A + 0.5
+  PRINT A
+  VAR N$ = "TEXT"
+  TRY
+    N$ = 5
+  CATCH M$, C%
+    PRINT "TYPE ERR", C%
+  ENDTRY
+  ' REM comment
+  REM this is a comment
+  PRINT "OK" ' trailing comment
+END
