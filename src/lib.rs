@@ -2,6 +2,7 @@
 pub mod alloc;
 pub mod ast;
 pub mod builtins;
+pub mod bytecode;
 pub mod cycles;
 pub mod gfx;
 pub mod interp;
@@ -48,7 +49,7 @@ pub fn run_source(src: &str, opts: interp::Options) -> Result<String, (String, S
 
 fn run_source_inner(src: &str, opts: interp::Options) -> Result<String, (String, String)> {
     let buf = SharedBuf::default();
-    let bundle = interp::Bundle { files: vec![interp::SourceFile { path: "main.pbas".into(), source: src.into() }] };
+    let bundle = interp::Bundle::from_sources(vec![interp::SourceFile { path: "main.pbas".into(), source: src.into() }]);
     let mut it = interp::Interp::new(bundle, opts, Box::new(buf.clone())).map_err(|e| (String::new(), e))?;
     let r = it.run();
     let out = String::from_utf8_lossy(&buf.0.borrow()).to_string();
