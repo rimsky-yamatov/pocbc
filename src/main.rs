@@ -12,6 +12,8 @@ const HELP: &str = "pocbc - PocketBasic 処理系 (v0.2)
   pocbc build [パス] [-o 出力] .pbc を生成 (既定: build/<アプリ名>.pbc)
   pocbc pack [パス] [-o 出力]  プロジェクトをZIPで書き出す
   pocbc dump <x.pbc>          .pbc の中身(定数・関数テーブル)を表示
+  pocbc android [パス] [-o 出力] [--jnilibs DIR] [--build debug|release]
+                              Android の Gradle プロジェクトを生成(APK/AAB は gradle で作成)
   pocbc --version | --help
 
 run のオプション:
@@ -46,6 +48,7 @@ fn main() {
         "build" => cmd_build(rest),
         "pack" => cmd_pack(rest),
         "dump" => cmd_dump(rest),
+        "android" => cmd_android(rest),
         other => fail(&format!("不明なコマンド: {}\n\n{}", other, HELP)),
     }
 }
@@ -193,4 +196,53 @@ fn cmd_dump(args: &[String]) {
     let f = args.first().unwrap_or_else(|| fail("使い方: pocbc dump <x.pbc>"));
     let data = fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {}", f, e)));
     print!("{}", pocbc::bytecode::dump(&data).unwrap_or_else(|e| fail(&format!("{}: {}", f, e))));
+}
+
+fn cmd_android(args: &[String]) {
+    let mut target = PathBuf::from(".");
+    let mut out: Option<PathBuf> = None;
+    let mut jnilibs: Option<PathBuf> = None;
+    let mut build: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-o" => {
+                i += 1;
+                out = Some(PathBuf::from(args.get(i).unwrap_or_else(|| fail("-o には出力先が必要です"))));
+            }
+            "--jnilibs" => {
+                i += 1;
+                jnilibs = Some(PathBuf::from(args.get(i).unwrap_or_else(|| fail("--jnilibs にはディレクトリが必要です"))));
+            }
+            "--build" => {
+                i += 1;
+                let b = args.get(i).unwrap_or_else(|| fail("--build には debug か release が必要です"));
+                if b != "debug" && b != "release" {
+                    fail("--build には debug か release を指定してください");
+                }
+                build = Some(b.clone());
+            }
+            s if s.starts_with('-') => fail(&format!("不明なオプション: {}", s)),
+            s => target = PathBuf::from(s),
+        }
+        i += 1;
+    }
+    let (root, entry, m) = resolve_entry(&target).unwrap_or_else(|e| fail(&e));
+    let m = m.unwrap_or_else(|| fail("pocbc android にはプロジェクトディレクトリ(pocketbasic.toml)を指定してください"));
+    let bundle = collect_bundle(&entry).unwrap_or_else(|e| fail(&e));
+    pocbc::interp::Interp::new(bundle.clone(), Options::default(), Box::new(std::io::sink())).unwrap_or_else(|e| fail(&e));
+    let out = out.unwrap_or_else(|| root.join("build").join("android"));
+    let opts = pocbc::androidgen::Options { out: out.clone(), jnilibs };
+    println!("{}", pocbc::androidgen::generate(&root, &m, &bundle, &opts).unwrap_or_else(|e| fail(&e)));
+    if let Some(kind) = build {
+        let task = if kind == "release" { "assembleRelease" } else { "assembleDebug" };
+        println!("gradle {} を実行します…", task);
+        let st = std::process::Command::new("gradle").arg(task).current_dir(&out).status().unwrap_or_else(|e| fail(&format!("gradle を起動できません: {}(Gradle 8.x と Android SDK が必要です)", e)));
+        if !st.success() {
+            exit(st.code().unwrap_or(1));
+        }
+        println!("APK: {}", out.join(format!("app/build/outputs/apk/{}", kind)).display());
+    } else {
+        println!("次: cd {} && gradle assembleDebug", out.display());
+    }
 }

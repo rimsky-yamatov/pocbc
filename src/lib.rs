@@ -1,5 +1,6 @@
 //! pocbc: PocketBasic language implementation.
 pub mod alloc;
+pub mod androidgen;
 pub mod ast;
 pub mod builtins;
 pub mod bytecode;
