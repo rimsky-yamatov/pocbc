@@ -1,0 +1,13 @@
+' GOTO / GOSUB / RETURN(同じ関数の中で閉じる)
+DEF MAIN
+  VAR N% = 0
+@LOOP
+  N% += 1
+  GOSUB @SHOW
+  IF N% < 3 THEN GOTO @LOOP
+  PRINT "DONE"
+  RETURN
+@SHOW
+  PRINT "N =", N%
+  RETURN
+END
