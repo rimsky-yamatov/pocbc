@@ -17,6 +17,7 @@ run のオプション:
   --frames N       VSYNC を N 回通ったら正常終了する
   --script FILE    タッチ・イベントの入力スクリプトを与える(src/script.rs 参照)
   --fast           VSYNC / WAIT で待たない
+  --screenshot F   終了時の画面を PNG(または .ppm)で保存する
   --gfx-log        描画・音・UI命令を標準エラーに出力する
   --no-watchdog    5秒の強制停止を無効にする
   --warn-cycles    (予約: サイクル検出は v1.1)
@@ -79,9 +80,14 @@ fn load_bundle(path: &Path) -> (pocbc::interp::Bundle, PathBuf, Option<Manifest>
 fn cmd_run(args: &[String]) {
     let mut opts = Options::default();
     let mut target = PathBuf::from(".");
+    let mut shot: Option<PathBuf> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--screenshot" => {
+                i += 1;
+                shot = Some(PathBuf::from(args.get(i).unwrap_or_else(|| fail("--screenshot には出力先(.png / .ppm)が必要です"))));
+            }
             "--frames" => {
                 i += 1;
                 opts.max_frames = Some(args.get(i).and_then(|s| s.parse().ok()).unwrap_or_else(|| fail("--frames には数値が必要です")));
@@ -114,7 +120,14 @@ fn cmd_run(args: &[String]) {
                     return 1;
                 }
             };
-            match it.run() {
+            let r = it.run();
+            if let Some(p) = &shot {
+                let data = if p.extension().map(|e| e == "ppm").unwrap_or(false) { it.fb.to_ppm() } else { it.fb.to_png() };
+                if let Err(e) = fs::write(p, data) {
+                    eprintln!("{}: {}", p.display(), e);
+                }
+            }
+            match r {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("{}", e);
