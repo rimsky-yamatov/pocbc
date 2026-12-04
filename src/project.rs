@@ -113,78 +113,33 @@ pub fn collect_bundle(entry: &Path) -> Result<Bundle, String> {
         }
         files.push(SourceFile { path: rel, source });
     }
-    Ok(Bundle { files })
+    Ok(Bundle::from_sources(files))
 }
 
-// ---------- .pbc container ----------
-// Layout: "PBC1" | u16 version | u16 flags | manifest(str) | u32 nfiles | { path(str) | source(str) | u32 line count }...
-// Strings are u32 length + UTF-8. The debug section keeps per-file line counts.
-const MAGIC: &[u8; 4] = b"PBC1";
-const PBC_VERSION: u16 = 1;
-
-fn put_str(buf: &mut Vec<u8>, s: &str) {
-    buf.extend_from_slice(&(s.len() as u32).to_le_bytes());
-    buf.extend_from_slice(s.as_bytes());
-}
-
-pub fn encode_pbc(bundle: &Bundle, m: Option<&Manifest>) -> Vec<u8> {
-    let mut b = Vec::new();
-    b.extend_from_slice(MAGIC);
-    b.extend_from_slice(&PBC_VERSION.to_le_bytes());
-    b.extend_from_slice(&0u16.to_le_bytes());
+// ---------- .pbc (binary bytecode, see bytecode.rs) ----------
+pub fn encode_pbc(bundle: &Bundle, m: Option<&Manifest>) -> Result<Vec<u8>, String> {
     let mf = m.cloned().unwrap_or_default();
-    put_str(&mut b, &format!("name={}\nid={}\nversion={}\norientation={}\nscreen={},{}\n", mf.name, mf.id, mf.version, mf.orientation, mf.screen.0, mf.screen.1));
-    b.extend_from_slice(&(bundle.files.len() as u32).to_le_bytes());
+    let meta = format!("name={}\nid={}\nversion={}\norientation={}\nscreen={},{}", mf.name, mf.id, mf.version, mf.orientation, mf.screen.0, mf.screen.1);
+    let mut modules = Vec::new();
     for f in &bundle.files {
-        put_str(&mut b, &f.path);
-        put_str(&mut b, &f.source);
-        b.extend_from_slice(&(f.source.lines().count() as u32).to_le_bytes());
+        let stmts = match bundle.asts.get(&f.path) {
+            Some(a) => a.clone(),
+            None => parser::parse(&f.source).map_err(|e| format!("{}:{}", f.path, e))?,
+        };
+        modules.push((f.path.clone(), stmts));
     }
-    b
-}
-
-struct Rd<'a> {
-    d: &'a [u8],
-    p: usize,
-}
-impl<'a> Rd<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        if self.p + n > self.d.len() {
-            return Err("壊れた .pbc です".into());
-        }
-        let s = &self.d[self.p..self.p + n];
-        self.p += n;
-        Ok(s)
-    }
-    fn u32(&mut self) -> Result<u32, String> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
-    }
-    fn str(&mut self) -> Result<String, String> {
-        let n = self.u32()? as usize;
-        String::from_utf8(self.take(n)?.to_vec()).map_err(|_| "壊れた .pbc です(UTF-8)".to_string())
-    }
+    Ok(crate::bytecode::encode(&modules, &meta))
 }
 
 pub fn decode_pbc(data: &[u8]) -> Result<Bundle, String> {
-    let mut r = Rd { d: data, p: 0 };
-    if r.take(4)? != MAGIC {
-        return Err("PBC1 ではありません(マジックが一致しません)".into());
-    }
-    let ver = u16::from_le_bytes(r.take(2)?.try_into().unwrap());
-    if ver != PBC_VERSION {
-        return Err(format!("未対応の .pbc バージョンです: {}", ver));
-    }
-    r.take(2)?;
-    let _manifest = r.str()?;
-    let n = r.u32()? as usize;
+    let im = crate::bytecode::decode(data)?;
     let mut files = Vec::new();
-    for _ in 0..n {
-        let path = r.str()?;
-        let source = r.str()?;
-        let _lines = r.u32()?;
-        files.push(SourceFile { path, source });
+    let mut asts = std::collections::HashMap::new();
+    for (path, stmts) in im.modules {
+        files.push(SourceFile { path: path.clone(), source: String::new() });
+        asts.insert(path, stmts);
     }
-    Ok(Bundle { files })
+    Ok(Bundle { files, asts })
 }
 
 // ---------- ZIP (stored) ----------

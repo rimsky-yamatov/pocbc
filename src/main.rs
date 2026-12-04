@@ -11,6 +11,7 @@ const HELP: &str = "pocbc - PocketBasic 処理系 (v0.2)
   pocbc run [パス]            PC上で実行 (プロジェクトDir / .pbas / .pbc)
   pocbc build [パス] [-o 出力] .pbc を生成 (既定: build/<アプリ名>.pbc)
   pocbc pack [パス] [-o 出力]  プロジェクトをZIPで書き出す
+  pocbc dump <x.pbc>          .pbc の中身(定数・関数テーブル)を表示
   pocbc --version | --help
 
 run のオプション:
@@ -44,6 +45,7 @@ fn main() {
         "run" => cmd_run(rest),
         "build" => cmd_build(rest),
         "pack" => cmd_pack(rest),
+        "dump" => cmd_dump(rest),
         other => fail(&format!("不明なコマンド: {}\n\n{}", other, HELP)),
     }
 }
@@ -167,7 +169,7 @@ fn cmd_build(args: &[String]) {
     if let Some(p) = out.parent() {
         fs::create_dir_all(p).unwrap_or_else(|e| fail(&e.to_string()));
     }
-    let data = encode_pbc(&bundle, m.as_ref());
+    let data = encode_pbc(&bundle, m.as_ref()).unwrap_or_else(|e| fail(&e));
     fs::write(&out, &data).unwrap_or_else(|e| fail(&e.to_string()));
     println!("{} を生成しました ({} バイト)", out.display(), data.len());
 }
@@ -185,4 +187,10 @@ fn cmd_pack(args: &[String]) {
     let zip = make_zip(&files);
     fs::write(&out, zip).unwrap_or_else(|e| fail(&e.to_string()));
     println!("{} を書き出しました ({} ファイル)", out.display(), files.len());
+}
+
+fn cmd_dump(args: &[String]) {
+    let f = args.first().unwrap_or_else(|| fail("使い方: pocbc dump <x.pbc>"));
+    let data = fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {}", f, e)));
+    print!("{}", pocbc::bytecode::dump(&data).unwrap_or_else(|e| fail(&format!("{}: {}", f, e))));
 }

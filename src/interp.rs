@@ -69,6 +69,14 @@ pub struct SourceFile {
 pub struct Bundle {
     /// files[0] is the entry point. Paths are relative to src/.
     pub files: Vec<SourceFile>,
+    /// Pre-parsed modules (loaded from a .pbc); these take precedence over `files[..].source`.
+    pub asts: HashMap<String, Vec<Stmt>>,
+}
+
+impl Bundle {
+    pub fn from_sources(files: Vec<SourceFile>) -> Bundle {
+        Bundle { files, asts: HashMap::new() }
+    }
 }
 
 pub struct Func {
@@ -143,6 +151,7 @@ pub struct Interp {
     pub script: Vec<(u64, crate::script::Cmd)>,
     pub script_pos: usize,
     sources: HashMap<String, String>,
+    asts: HashMap<String, Vec<Stmt>>,
     loaded: HashMap<String, usize>,
 }
 
@@ -359,6 +368,7 @@ impl Interp {
             script: Vec::new(),
             script_pos: 0,
             sources: bundle.files.iter().map(|f| (f.path.clone(), f.source.clone())).collect(),
+            asts: bundle.asts,
             loaded: HashMap::new(),
         };
         if let Some(t) = &it.opts.script {
@@ -381,8 +391,13 @@ impl Interp {
         if stack.iter().any(|p| p == path) {
             return Err(format!("循環する USE です: {} -> {}", stack.join(" -> "), path));
         }
-        let src = self.sources.get(path).cloned().ok_or_else(|| format!("USE したファイルが見つかりません: {}", path))?;
-        let stmts = parser::parse(&src).map_err(|e| format!("{}:{}", path, e))?;
+        let stmts = match self.asts.get(path) {
+            Some(a) => a.clone(),
+            None => {
+                let src = self.sources.get(path).cloned().ok_or_else(|| format!("USE したファイルが見つかりません: {}", path))?;
+                parser::parse(&src).map_err(|e| format!("{}:{}", path, e))?
+            }
+        };
         if stmts.iter().any(|s| matches!(s.kind, StmtKind::OptionStrict)) {
             crate::strict::check(&stmts).map_err(|e| format!("{}:{}", path, e))?;
         }
