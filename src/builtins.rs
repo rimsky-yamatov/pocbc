@@ -459,12 +459,17 @@ impl Interp {
                     t.up = false;
                 }
                 self.apply_script()?;
+                if let Some(mut h) = self.host.take() {
+                    let evs = h.present(&self.fb, n);
+                    self.host = Some(h);
+                    self.apply_host_events(evs)?;
+                }
                 if self.frame_count % 60 == 0 {
                     self.check_cycles();
                 }
                 self.last_vsync = std::time::Instant::now();
                 self.slow_warned = false;
-                if !self.opts.fast {
+                if !self.opts.fast && self.host.is_none() {
                     std::thread::sleep(std::time::Duration::from_micros(16_667 * n));
                     self.last_vsync = std::time::Instant::now();
                 }
@@ -670,7 +675,10 @@ impl Interp {
                 let (x, y, z) = if name == "ACCEL" { self.input.accel } else { (0.0, 0.0, 0.0) };
                 ok(Value::array(vec![Value::Real(x), Value::Real(y), Value::Real(z)]))
             }
-            "SAFEAREA" => ok(Value::array(vec![Value::Int(0), Value::Int(0), Value::Int(0), Value::Int(0)])),
+            "SAFEAREA" => {
+                let (l, t, r, b) = self.host.as_ref().map(|h| h.safe_area()).unwrap_or((0, 0, 0, 0));
+                ok(Value::array(vec![Value::Int(l), Value::Int(t), Value::Int(r), Value::Int(b)]))
+            }
             "RGB" => {
                 argc(&a, 3, 4, name)?;
                 let (al, o) = if a.len() == 4 { (int(&a, 0, name)?, 1) } else { (255, 0) };
@@ -727,6 +735,9 @@ impl Interp {
             }
             "SPSET" | "SPOFS" | "SPCHR" | "SPSCALE" | "SPROT" | "SPCLR" | "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG" => {
                 self.gfx(name, &a);
+                if matches!(name, "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG") {
+                    self.host_command(name, &a);
+                }
                 ok(Value::Int(0))
             }
             "SPCOL" => {

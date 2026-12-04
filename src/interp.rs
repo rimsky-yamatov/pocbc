@@ -147,6 +147,7 @@ pub struct Interp {
     pub slow_warned: bool,
     pub cycle_warned: bool,
     pub input: Input,
+    pub host: Option<Box<dyn crate::host::Host>>,
     pub fb: crate::gfx::Framebuffer,
     pub script: Vec<(u64, crate::script::Cmd)>,
     pub script_pos: usize,
@@ -364,6 +365,7 @@ impl Interp {
             slow_warned: false,
             cycle_warned: false,
             input: Input::default(),
+            host: None,
             fb: crate::gfx::Framebuffer::new(360, 640),
             script: Vec::new(),
             script_pos: 0,
@@ -1340,6 +1342,52 @@ impl Interp {
         Ok(())
     }
 
+    /// Apply input delivered by a host (see host.rs).
+    pub fn apply_host_events(&mut self, evs: Vec<crate::host::HostEvent>) -> R<()> {
+        use crate::host::{HostEvent as H, TouchKind};
+        for ev in evs {
+            match ev {
+                H::Touch { kind, id, x, y } if id < 10 => {
+                    let t = &mut self.input.touch[id];
+                    match kind {
+                        TouchKind::Down => {
+                            t.active = true;
+                            t.down = true;
+                            t.x = x;
+                            t.y = y;
+                        }
+                        TouchKind::Move => {
+                            t.x = x;
+                            t.y = y;
+                        }
+                        TouchKind::Up => {
+                            if t.active {
+                                t.active = false;
+                                t.up = true;
+                            }
+                        }
+                    }
+                }
+                H::Touch { .. } => {}
+                H::Pause => self.fire_event("PAUSE")?,
+                H::Resume => self.fire_event("RESUME")?,
+                H::Back => self.fire_event("BACK")?,
+                H::Key(k) => self.input.key = k,
+                H::Accel(x, y, z) => self.input.accel = (x, y, z),
+                H::Stop => return Err(Box::new(RtErr { code: 0, msg: "stop".into(), line: 0, halt: true, fatal: false })),
+            }
+        }
+        Ok(())
+    }
+
+    /// Forward a sound / UI command to the host (no-op without one).
+    pub fn host_command(&mut self, name: &str, args: &[Value]) {
+        if let Some(h) = self.host.as_mut() {
+            let a: Vec<String> = args.iter().map(|v| v.to_display()).collect();
+            h.command(name, &a);
+        }
+    }
+
     /// Lifecycle events (spec ch.11). Unconsumed BACK ends the app (Android behaviour).
     pub fn fire_event(&mut self, ev: &str) -> R<()> {
         let h = self.handlers.get(ev).cloned();
@@ -1355,6 +1403,9 @@ impl Interp {
             eprintln!("警告: ON PAUSE の処理は1秒以内に終えてください");
         }
         if ev == "BACK" && !consumed {
+            if let Some(h) = self.host.as_mut() {
+                h.back_unconsumed();
+            }
             return Err(Box::new(RtErr { code: 0, msg: "back".into(), line: 0, halt: true, fatal: false }));
         }
         Ok(())

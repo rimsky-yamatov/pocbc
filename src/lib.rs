@@ -5,6 +5,7 @@ pub mod builtins;
 pub mod bytecode;
 pub mod cycles;
 pub mod gfx;
+pub mod host;
 pub mod interp;
 pub mod lexer;
 pub mod parser;
