@@ -1,0 +1,159 @@
+OPTION STRICT
+CONST #SPEED = 3
+
+STRUCT ENEMY
+  X, Y
+  HP%
+  NAME$
+ENDSTRUCT
+
+DEF ADD%(A%, B%)
+  RETURN A% + B%
+END
+
+DEF DIVMOD(A%, B%) OUT Q%, R%
+  Q% = A% DIV B% : R% = A% MOD B%
+END
+
+DEF HIT(REF E AS ENEMY, DMG% = 1)
+  E.HP% = E.HP% - DMG%
+END
+
+DEF TOTAL%(A%[], D%{})
+  RETURN LEN(A%) + LEN(D%)
+END
+
+DEF FACT%(N%)
+  IF N% <= 1 THEN RETURN 1
+  RETURN N% * FACT%(N% - 1)
+END
+
+DEF MAIN
+  VAR X% = ADD%(1, 2)
+  VAR Q%, R%
+  DIVMOD(7, 2) OUT Q%, R%
+  PRINT X%, Q%, R%
+  PRINT "FACT=" + STR$(FACT%(10))
+
+  ' arrays
+  DIM A%[3]
+  A%[1] = 5
+  PUSH A%, 9
+  VAR C% = [1, 2, 3]
+  PUSH C%, 4
+  VAR V% = POP(C%)
+  PRINT LEN(C%), V%, JOIN$(C%, "-")
+  DIM B$[2, 2]
+  B$[1, 1] = "X"
+  PRINT B$[1, 1] + "|" + B$[0, 0] + "|"
+  VAR D% = COPY(C%)
+  D%[0] = 99
+  PRINT C%[0], D%[0]
+  VAR SUM% = 0
+  FOR T% IN C%
+    SUM% += T%
+  NEXT
+  PRINT "SUM", SUM%
+
+  ' struct (value type) and REF
+  VAR E AS ENEMY
+  E = ENEMY(10, 20, 5, "SLIME")
+  VAR F AS ENEMY
+  F = E
+  F.HP% = 1
+  PRINT E.HP%, F.HP%, E.NAME$
+  HIT E, 3
+  HIT E
+  PRINT E.HP%
+  DIM ES[3] AS ENEMY
+  ES[0].HP% = 5
+  HIT ES[0], 2
+  PRINT ES[0].HP%, ES[1].HP%
+
+  ' dict
+  DIM SC%{}
+  SC%{"ALICE"} = 10
+  SC%{"BOB"} = 4
+  SC%{"ALICE"} += 5
+  PRINT SC%{"ALICE"}, GET(SC%, "ZED", -1), HAS(SC%, "BOB")
+  DEL SC%, "BOB"
+  SC%{"CAROL"} = 7
+  FOR K$ IN SC%
+    PRINT K$, SC%{K$}
+  NEXT
+  DIM T%{} = {"A": 1, "B": 2}
+  PRINT TOTAL%(A%, T%), JOIN$(KEYS$(T%), ",")
+
+  ' control flow
+  VAR S$ = ""
+  FOR I% = 0 TO 10 STEP 5
+    S$ += STR$(I%) + " "
+  NEXT
+  PRINT S$
+  VAR W% = 0
+  WHILE TRUE
+    W% += 1
+    IF W% == 2 THEN CONTINUE
+    IF W% > 4 THEN BREAK
+    PRINT "W", W%
+  WEND
+  REPEAT
+    W% -= 1
+  UNTIL W% <= 2
+  PRINT W%
+  CASE X% WHEN 1, 2 : PRINT "ONE/TWO" WHEN 3 : PRINT "THREE" OTHERWISE : PRINT "OTHER" ENDCASE
+  IF X% > 5 THEN PRINT "BIG" ELSE PRINT "SMALL" : PRINT "AND"
+  IF X% == 1 THEN
+    PRINT "ONE"
+  ELSEIF X% == 3 THEN
+    PRINT "ELSEIF"
+  ELSE
+    PRINT "ELSE"
+  ENDIF
+  GOSUB @SUB
+  PRINT "AFTER GOSUB"
+  GOTO @DONE
+  PRINT "SKIPPED"
+@SUB
+  PRINT "IN SUB"
+  RETURN
+@DONE
+  PRINT "DONE", #SPEED
+
+  ' errors
+  TRY
+    VAR Z% = 0
+    PRINT 1 DIV Z%
+  CATCH MSG$, CODE%
+    PRINT "CAUGHT", CODE%, CODE% == #E_DIV0
+  ENDTRY
+  TRY
+    VAR BAD% = A%[100]
+  CATCH M$, C%
+    PRINT C%
+  ENDTRY
+  TRY
+    THROW 1001, "INVALID LEVEL"
+  CATCH M$, C%
+    PRINT M$, C%
+  ENDTRY
+  TRY
+    SC%{"NOPE"} += 1
+  CATCH
+    PRINT "KEY MISSING"
+  ENDTRY
+
+  ' strings
+  PRINT MID$("ABCDEF", 0, 3), LEFT$("ABC", 2), RIGHT$("ABC", 2), INSTR("HELLO", "LL"), INSTR("HELLO", "Z")
+  PRINT UPPER$("abc"), LOWER$("ABC"), LEN("日本語"), ASC("A"), CHR$(66)
+  PRINT FORMAT$("%05d|%.2f|%s|%x|%5s|%-5s|", 42, 3.14159, "hi", 255, "r", "l")
+  PRINT VAL("12") + 1, VAL("&HFF"), VAL("2.5")
+  PRINT 7 / 2, 7 DIV 2, -7 MOD 3, 2 << 3, &HFF AND &B1010, 5 XOR 1
+  PRINT FLOOR(3.7), ROUND(2.5), ABS(-4), MIN(3, 1, 2), MAX(3, 9), POW(2, 10), SQR(16)
+  VAR I8% = 9223372036854775807
+  I8% += 1
+  PRINT I8%
+  VAR P% = 3.9
+  PRINT P%
+  PRINT "A" + "B" ; "C"
+END
