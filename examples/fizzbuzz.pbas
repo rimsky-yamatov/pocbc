@@ -1,0 +1,12 @@
+' FizzBuzz: FOR / IF / MOD / 文字列連結
+FOR I% = 1 TO 15
+  IF I% MOD 15 == 0 THEN
+    PRINT "FIZZBUZZ"
+  ELSEIF I% MOD 3 == 0 THEN
+    PRINT "FIZZ"
+  ELSEIF I% MOD 5 == 0 THEN
+    PRINT "BUZZ"
+  ELSE
+    PRINT I%
+  ENDIF
+NEXT

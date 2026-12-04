@@ -1,0 +1,23 @@
+' エラトステネスの篩: 配列・WHILE・PUSH・JOIN$
+DEF SIEVE(N%) OUT P%
+  DIM FLAG%[N% + 1]
+  DIM P%[0]
+  VAR I% = 2
+  WHILE I% <= N%
+    IF FLAG%[I%] == 0 THEN
+      PUSH P%, I%
+      VAR J% = I% * I%
+      WHILE J% <= N%
+        FLAG%[J%] = 1
+        J% += I%
+      WEND
+    ENDIF
+    I% += 1
+  WEND
+END
+
+DEF MAIN
+  VAR PR% = SIEVE(50)
+  PRINT "PRIMES:", JOIN$(PR%, " ")
+  PRINT "COUNT:", LEN(PR%)
+END
