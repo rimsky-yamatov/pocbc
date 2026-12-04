@@ -477,7 +477,13 @@ impl Interp {
             }
             "XSCREEN" => {
                 argc(&a, 2, 2, name)?;
-                self.screen = (int(&a, 0, name)?, int(&a, 1, name)?);
+                let (w, h) = (int(&a, 0, name)?, int(&a, 1, name)?);
+                if !(1..=4096).contains(&w) || !(1..=4096).contains(&h) {
+                    return rt(E_ARG, "XSCREEN の解像度は 1〜4096 です");
+                }
+                self.screen = (w, h);
+                self.mem_check((w * h * 4) as usize)?;
+                self.fb.resize(w, h);
                 ok(Value::Int(0))
             }
             // ---- arrays / dicts ----
@@ -676,7 +682,50 @@ impl Interp {
                 ok(Value::str(""))
             }
             // ---- drawing / sprites / sound / UI: no-ops on the CLI host ----
-            "GCLS" | "GPSET" | "GLINE" | "GBOX" | "GFILL" | "GCIRCLE" | "GPRINT" | "GCOLOR" | "SPSET" | "SPOFS" | "SPCHR" | "SPSCALE" | "SPROT" | "SPCLR" | "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG" => {
+            "GCLS" | "GCOLOR" | "GPSET" | "GLINE" | "GBOX" | "GFILL" | "GCIRCLE" | "GPRINT" => {
+                self.gfx(name, &a);
+                let col = |i: usize, dflt: u32| -> R<u32> { if a.len() > i { Ok(int(&a, i, name)? as u32) } else { Ok(dflt) } };
+                let cur = self.fb.color;
+                match name {
+                    "GCLS" => {
+                        argc(&a, 0, 1, name)?;
+                        let c = col(0, crate::gfx::BLACK)?;
+                        self.fb.clear(c);
+                    }
+                    "GCOLOR" => {
+                        argc(&a, 1, 1, name)?;
+                        self.fb.color = col(0, cur)?;
+                    }
+                    "GPSET" => {
+                        argc(&a, 2, 3, name)?;
+                        let c = col(2, cur)?;
+                        self.fb.pset(int(&a, 0, name)?, int(&a, 1, name)?, c);
+                    }
+                    "GLINE" | "GBOX" | "GFILL" => {
+                        argc(&a, 4, 5, name)?;
+                        let c = col(4, cur)?;
+                        let (x0, y0, x1, y1) = (int(&a, 0, name)?, int(&a, 1, name)?, int(&a, 2, name)?, int(&a, 3, name)?);
+                        match name {
+                            "GLINE" => self.fb.line(x0, y0, x1, y1, c),
+                            "GBOX" => self.fb.rect(x0, y0, x1, y1, c),
+                            _ => self.fb.fill(x0, y0, x1, y1, c),
+                        }
+                    }
+                    "GCIRCLE" => {
+                        argc(&a, 3, 4, name)?;
+                        let c = col(3, cur)?;
+                        self.fb.circle(int(&a, 0, name)?, int(&a, 1, name)?, int(&a, 2, name)?, c);
+                    }
+                    _ => {
+                        argc(&a, 3, 4, name)?;
+                        let c = col(3, cur)?;
+                        let text = a[2].to_display();
+                        self.fb.text(int(&a, 0, name)?, int(&a, 1, name)?, &text, c);
+                    }
+                }
+                ok(Value::Int(0))
+            }
+            "SPSET" | "SPOFS" | "SPCHR" | "SPSCALE" | "SPROT" | "SPCLR" | "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG" => {
                 self.gfx(name, &a);
                 ok(Value::Int(0))
             }
