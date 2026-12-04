@@ -626,6 +626,30 @@ impl Interp {
                 std::fs::remove_file(&p).or_else(|e| rt(E_IO, format!("FILEDEL に失敗しました: {}", e)))?;
                 ok(Value::Int(0))
             }
+            // ---- input (idle in the headless host) ----
+            "TOUCH" => ok(Value::array(vec![Value::Int(0), Value::Int(0), Value::Int(0)])),
+            "TOUCHDOWN" | "TOUCHUP" => {
+                argc(&a, 1, 1, name)?;
+                let id = int(&a, 0, name)?;
+                if !(0..10).contains(&id) {
+                    return rt(E_ARG, "タッチIDは 0〜9 です");
+                }
+                ok(Value::Int(0))
+            }
+            "TOUCHCOUNT" | "BUTTON" => ok(Value::Int(0)),
+            "KEYBOARD" => ok(Value::str("")),
+            "ACCEL" | "GYRO" => ok(Value::array(vec![Value::Real(0.0), Value::Real(0.0), Value::Real(0.0)])),
+            "SAFEAREA" => ok(Value::array(vec![Value::Int(0), Value::Int(0), Value::Int(0), Value::Int(0)])),
+            "RGB" => {
+                argc(&a, 3, 4, name)?;
+                let (al, o) = if a.len() == 4 { (int(&a, 0, name)?, 1) } else { (255, 0) };
+                let c = |i: usize| -> R<i64> { Ok(int(&a, i + o, name)?.clamp(0, 255)) };
+                ok(Value::Int((al.clamp(0, 255) << 24) | (c(0)? << 16) | (c(1)? << 8) | c(2)?))
+            }
+            "UIINPUT" => {
+                self.gfx(name, &a);
+                ok(Value::str(""))
+            }
             _ => {
                 let _ = is_stmt;
                 Ok(None)
