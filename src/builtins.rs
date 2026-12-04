@@ -454,6 +454,9 @@ impl Interp {
                 let n = if a.is_empty() { 1 } else { int(&a, 0, name)?.max(0) as u64 };
                 let _ = self.out.flush();
                 self.frame_count += n;
+                if self.frame_count % 60 == 0 {
+                    self.check_cycles();
+                }
                 self.last_vsync = std::time::Instant::now();
                 self.slow_warned = false;
                 if !self.opts.fast {

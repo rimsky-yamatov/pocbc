@@ -119,6 +119,7 @@ pub struct Interp {
     pub screen: (i64, i64),
     pub prefs: Option<Vec<(String, Value)>>,
     pub slow_warned: bool,
+    pub cycle_warned: bool,
     sources: HashMap<String, String>,
     loaded: HashMap<String, usize>,
 }
@@ -330,6 +331,7 @@ impl Interp {
             screen: (360, 640),
             prefs: None,
             slow_warned: false,
+            cycle_warned: false,
             sources: bundle.files.iter().map(|f| (f.path.clone(), f.source.clone())).collect(),
             loaded: HashMap::new(),
         };
@@ -485,6 +487,7 @@ impl Interp {
                 return self.finish_err(0, e);
             }
         }
+        self.check_cycles();
         let _ = self.out.flush();
         Ok(())
     }
@@ -841,6 +844,9 @@ impl Interp {
             Ok(()) => self.exec_body(&d.body),
             Err(e) => Err(e),
         };
+        if self.opts.warn_cycles {
+            self.check_cycles(); // before the frame's locals are dropped
+        }
         let fr = self.frames.pop().unwrap();
         let flow = r?;
         let ret = if d.outs.is_empty() {
@@ -1248,6 +1254,24 @@ impl Interp {
             return rt(E_MEMORY, "メモリ不足です(上限 128MB)");
         }
         Ok(())
+    }
+
+    /// `--warn-cycles`: warn once when arrays/dicts reference each other in a cycle.
+    pub fn check_cycles(&mut self) {
+        if !self.opts.warn_cycles || self.cycle_warned {
+            return;
+        }
+        let mut roots: Vec<&Value> = Vec::new();
+        for m in &self.modules {
+            roots.extend(m.globals.values());
+        }
+        for f in &self.frames {
+            roots.extend(f.locals.values());
+        }
+        if crate::cycles::has_cycle(&roots) {
+            self.cycle_warned = true;
+            eprintln!("警告: 配列・辞書の循環参照を検出しました(v1 では解放されません。v1.1 でサイクル回収を追加予定)");
+        }
     }
 
     pub fn next_rand(&mut self) -> u64 {
