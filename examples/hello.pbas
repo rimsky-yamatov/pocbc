@@ -1,0 +1,5 @@
+' Hello, PocketBasic
+PRINT "HELLO, WORLD"
+VAR X% = 6, Y = 2.5
+PRINT X% * 7, Y * 2
+PRINT "SUM=" + STR$(X% + 1)
