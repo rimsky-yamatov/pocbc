@@ -1,0 +1,32 @@
+' ライフサイクルイベントと入力のデモ
+' pocbc run --fast --script examples/lifecycle.script examples/lifecycle.pbas
+DEF ON_PAUSE
+  PREF "paused", 1
+  PRINT "PAUSE: saved"
+END
+
+DEF ON_RESUME
+  PRINT "RESUME: restored =", PREF("paused", 0)
+END
+
+DEF ASKQUIT%()
+  PRINT "BACK pressed"
+  RETURN FALSE ' 消費しない → アプリ終了
+END
+
+ON PAUSE CALL ON_PAUSE
+ON RESUME CALL ON_RESUME
+ON BACK CALL ASKQUIT%
+
+DEF MAIN
+  VAR TAPS% = 0
+  WHILE TRUE
+    IF TOUCHDOWN(0) THEN
+      TOUCH 0 OUT T, X, Y
+      TAPS% += 1
+      PRINT "TAP", TAPS%, "AT", X, Y
+    ENDIF
+    IF TOUCHUP(0) THEN PRINT "RELEASED"
+    VSYNC 1
+  WEND
+END
