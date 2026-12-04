@@ -209,3 +209,63 @@ fn pbc_has_no_source_and_runs_identically() {
     let o = run(&["run", "bad.pbc"]);
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("壊れた"));
 }
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for e in fs::read_dir(from).unwrap() {
+        let p = e.unwrap().path();
+        let t = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            copy_dir(&p, &t);
+        } else {
+            fs::copy(&p, &t).unwrap();
+        }
+    }
+}
+
+#[test]
+fn examples_match_expected_output() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+    let mut n = 0;
+    for e in fs::read_dir(ex.join("expected")).unwrap() {
+        let p = e.unwrap().path();
+        let name = p.file_stem().unwrap().to_string_lossy().to_string();
+        if name == "tapbubbles" {
+            continue;
+        }
+        let src = fs::read_to_string(ex.join(format!("{}.pbas", name))).unwrap();
+        let opts = Options { fast: true, data_dir: tmpdir("ex"), ..Options::default() };
+        let out = pocbc::run_source(&src, opts).unwrap_or_else(|e| panic!("{}: {:?}", name, e));
+        assert_eq!(out, fs::read_to_string(&p).unwrap(), "example {}", name);
+        n += 1;
+    }
+    assert!(n >= 7);
+}
+
+#[test]
+fn example_shapes_runs() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/shapes.pbas");
+    let d = tmpdir("shapes");
+    let png = d.join("shapes.png");
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "1", "--screenshot"]).arg(&png).arg(&ex).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(fs::metadata(&png).unwrap().len() > 1000);
+}
+
+#[test]
+fn example_tapbubbles_project() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/tapbubbles");
+    let d = tmpdir("tapb");
+    copy_dir(&ex, &d);
+    let expected = fs::read_to_string(ex.parent().unwrap().join("expected/tapbubbles.out")).unwrap();
+    let run = || Command::new(bin()).args(["run", "--fast", "--script", "input.script"]).current_dir(&d).output().unwrap();
+    let o = run();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), expected);
+    // best score is persisted through PREF and loaded on the next run
+    assert!(d.join(".pocbc/pref.txt").is_file());
+    let again = run();
+    assert!(String::from_utf8_lossy(&again.stdout).ends_with("FINAL\t30\tBEST\t30\n"));
+    // builds to .pbc too
+    assert!(Command::new(bin()).arg("build").current_dir(&d).output().unwrap().status.success());
+}
