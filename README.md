@@ -11,6 +11,7 @@ pocbc run              # PC上で実行
 pocbc build            # build/<名前>.pbc を生成
 pocbc dump build/myapp.pbc   # .pbc の中身を表示
 pocbc pack             # build/<名前>.zip を書き出し
+pocbc android          # Android の Gradle プロジェクトを生成(APK は gradle で)
 ```
 
 ![TapBubbles](docs/tapbubbles.png)
@@ -37,14 +38,17 @@ pocbc pack             # build/<名前>.zip を書き出し
 - 13: `TRY / CATCH / THROW` とエラー定数
 - 14: `.pbc` バイナリ形式(ヘッダ・定数プール・関数テーブル・コード・行番号)、参照カウント相当の挙動と `--warn-cycles`
 - 15: `USE`(名前空間・衝突/循環のビルドエラー)、`pocketbasic.toml`
-- 16(CLI 部分): `new / run / build / pack`
+- 16(CLI 部分): `new / run / build / pack / dump / android`
+- 17: Android 配布(Kotlin ホスト + JNI。`pocbc android` で Gradle プロジェクトを生成、APK/AAB は gradle)。詳細は [android/README.md](android/README.md)
 - 19: 実行時制限値(深さ・配列・辞書・文字列・5 秒強制停止・100ms 警告・メモリ 128MB)
 - `OPTION STRICT` はビルド時に未宣言変数を検出
 
 制限事項:
 
 - 実行は構文木の評価です。`.pbc` は構文木のバイナリ表現で、スタックマシン VM(第14章の命令列)ではありません。
-- スプライト・サウンド・UI 部品(`SPSET` / `BEEP` / `DIALOG` など)は CLI ホストでは何もしません。wgpu 描画、Android / iOS ホスト、アプリ内エディタ(第16章の GUI 部分)は含みません。
+- スプライト(`SPSET` など)と UI 部品(`UIBUTTON` など)は未実装です。`BEEP` / `SEPLAY` / `BGMPLAY` / `DIALOG` は Android ホストでだけ鳴ります(CLI では何もしません)。
+- Android ホストは Kotlin の `SurfaceView` にソフトウェアフレームバッファを描く方式で、wgpu は使っていません。iOS ホスト(C ABI は共通で利用可)とアプリ内エディタは含みません。
+- Android アプリのビルドは Android SDK / NDK が必要で、この開発環境では実機・エミュレータでの動作確認をしていません(CI がビルドまで検証)。
 - 描画は CPU のフレームバッファで、文字は 5x7 の簡易フォント(英数字と記号)です。
 - 実数 → 整数の代入は切り下げ(FLOOR)。設定ファイルは `pocketbasic.toml`(`pocbc.toml` も可)。
 

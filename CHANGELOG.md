@@ -13,8 +13,10 @@ PocketBasic 言語仕様書 v0.2 の最初の実装。
 - `.pbc` バイナリ形式(定数プール・関数テーブル・コード・行番号デバッグ情報)と `pocbc dump`
 - `--warn-cycles`(配列・辞書の循環参照の警告)
 - CLI: `pocbc new / run / build / pack / dump`
-- CI(Linux / macOS / Windows、MSRV 1.75)とタグ push による自動リリース
+- Android ホスト: ホスト抽象(`Host`)、C ABI / JNI(`src/ffi.rs`)、Kotlin アプリのテンプレート、`pocbc android`
+- CI(Linux / macOS / Windows、MSRV 1.75、Android ビルド)とタグ push による自動リリース(jniLibs とサンプル APK を添付)
 
 ### 既知の制限
 - 実行は構文木の評価で、スタックマシン VM ではありません(`.pbc` は構文木のバイナリ表現)
-- スプライト・サウンド・UI 部品は CLI ホストでは何もしません。wgpu / Android / iOS ホストと専用エディタは含みません
+- スプライト・UI 部品は未実装、サウンドは Android ホストのみ。wgpu / iOS ホスト / 専用エディタは含みません
+- Android ホストは実機・エミュレータでの動作を未確認(CI でビルドのみ検証)
