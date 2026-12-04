@@ -136,3 +136,25 @@ fn script_parse_errors() {
     assert!(pocbc::script::parse("1 down 11 0 0").unwrap_err().contains("0〜9"));
     assert!(pocbc::script::parse("1 jump").unwrap_err().contains("不明"));
 }
+
+#[test]
+fn screenshot_renders_shapes() {
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/ball.pbas");
+    let d = tmpdir("shot");
+    let ppm = d.join("s.ppm");
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "30", "--screenshot"]).arg(&ppm).arg(&ex).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let data = fs::read(&ppm).unwrap();
+    let header = b"P6\n360 640\n255\n";
+    assert!(data.starts_with(header));
+    let px = |x: usize, y: usize| {
+        let o = header.len() + (y * 360 + x) * 3;
+        [data[o], data[o + 1], data[o + 2]]
+    };
+    // after 30 frames the ball (start 180,100 / speed 3,4) is at (270,220)
+    assert_eq!(px(270, 220), [255, 255, 255]);
+    assert_eq!(px(10, 300), [0, 0, 0]);
+    let png = d.join("s.png");
+    Command::new(bin()).args(["run", "--fast", "--frames", "2", "--screenshot"]).arg(&png).arg(&ex).output().unwrap();
+    assert_eq!(&fs::read(&png).unwrap()[1..4], b"PNG");
+}
