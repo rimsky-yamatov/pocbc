@@ -358,6 +358,77 @@ impl Interp {
                 }
                 ok(Value::str(&out))
             }
+            // ---- math ----
+            "SIN" => { argc(&a, 1, 1, name)?; ok(Value::Real(num(&a, 0, name)?.sin())) }
+            "COS" => { argc(&a, 1, 1, name)?; ok(Value::Real(num(&a, 0, name)?.cos())) }
+            "TAN" => { argc(&a, 1, 1, name)?; ok(Value::Real(num(&a, 0, name)?.tan())) }
+            "ATAN" => {
+                argc(&a, 1, 2, name)?;
+                if a.len() == 2 { ok(Value::Real(num(&a, 0, name)?.atan2(num(&a, 1, name)?))) } else { ok(Value::Real(num(&a, 0, name)?.atan())) }
+            }
+            "SQR" => {
+                argc(&a, 1, 1, name)?;
+                let x = num(&a, 0, name)?;
+                if x < 0.0 {
+                    return rt(E_ARG, "SQR に負の数は使えません");
+                }
+                ok(Value::Real(x.sqrt()))
+            }
+            "ABS" => {
+                argc(&a, 1, 1, name)?;
+                match &a[0] {
+                    Value::Int(i) => ok(Value::Int(i.wrapping_abs())),
+                    _ => ok(Value::Real(num(&a, 0, name)?.abs())),
+                }
+            }
+            "FLOOR" | "ROUND" => {
+                argc(&a, 1, 1, name)?;
+                if let Value::Int(i) = a[0] {
+                    return ok(Value::Int(i));
+                }
+                let x = num(&a, 0, name)?;
+                ok(Value::Int(real_to_int(if name == "FLOOR" { x.floor() } else { x.round() })?))
+            }
+            "MIN" | "MAX" => {
+                let items: Vec<Value> = if a.len() == 1 {
+                    match &a[0] {
+                        Value::Array(x) => x.borrow().clone(),
+                        _ => return rt(E_ARG, format!("{} には2つ以上の数か配列が必要です", name)),
+                    }
+                } else {
+                    a.clone()
+                };
+                if items.is_empty() {
+                    return rt(E_ARG, format!("{} の対象がありません", name));
+                }
+                let mut best = items[0].clone();
+                for v in &items[1..] {
+                    let ord = cmp_values(v, &best)?;
+                    if (name == "MIN" && ord == std::cmp::Ordering::Less) || (name == "MAX" && ord == std::cmp::Ordering::Greater) {
+                        best = v.clone();
+                    }
+                }
+                ok(best)
+            }
+            "POW" => { argc(&a, 2, 2, name)?; ok(Value::Real(num(&a, 0, name)?.powf(num(&a, 1, name)?))) }
+            "RND" => {
+                argc(&a, 1, 1, name)?;
+                let n = int(&a, 0, name)?;
+                if n <= 0 {
+                    return rt(E_ARG, "RND の引数は1以上です");
+                }
+                ok(Value::Int((self.next_rand() % n as u64) as i64))
+            }
+            "RNDF" => ok(Value::Real((self.next_rand() >> 11) as f64 / (1u64 << 53) as f64)),
+            "RANDOMIZE" => {
+                argc(&a, 0, 1, name)?;
+                let seed = if a.is_empty() { self.start.elapsed().as_nanos() as i64 } else { int(&a, 0, name)? };
+                self.rng = (seed as u64) ^ 0x9E37_79B9_7F4A_7C15;
+                if self.rng == 0 {
+                    self.rng = 1;
+                }
+                ok(Value::Int(0))
+            }
             _ => {
                 let _ = is_stmt;
                 Ok(None)
