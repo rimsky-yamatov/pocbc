@@ -429,6 +429,49 @@ impl Interp {
                 }
                 ok(Value::Int(0))
             }
+            // ---- time ----
+            "MAINCNT" => ok(Value::Int(self.start.elapsed().as_millis() as i64)),
+            "TIME$" | "DATE$" => {
+                let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+                if name == "TIME$" {
+                    let s = secs.rem_euclid(86400);
+                    ok(Value::str(&format!("{:02}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)))
+                } else {
+                    let (y, m, d) = civil_from_days(secs.div_euclid(86400));
+                    ok(Value::str(&format!("{:04}/{:02}/{:02}", y, m, d)))
+                }
+            }
+            "WAIT" => {
+                argc(&a, 1, 1, name)?;
+                let ms = int(&a, 0, name)?.max(0) as u64;
+                if !self.opts.fast {
+                    std::thread::sleep(std::time::Duration::from_millis(ms));
+                }
+                ok(Value::Int(0))
+            }
+            "VSYNC" => {
+                argc(&a, 0, 1, name)?;
+                let n = if a.is_empty() { 1 } else { int(&a, 0, name)?.max(0) as u64 };
+                let _ = self.out.flush();
+                self.frame_count += n;
+                self.last_vsync = std::time::Instant::now();
+                self.slow_warned = false;
+                if !self.opts.fast {
+                    std::thread::sleep(std::time::Duration::from_micros(16_667 * n));
+                    self.last_vsync = std::time::Instant::now();
+                }
+                if let Some(mx) = self.opts.max_frames {
+                    if self.frame_count >= mx {
+                        return Err(Box::new(RtErr { code: 0, msg: "frame limit".into(), line: 0, halt: true, fatal: false }));
+                    }
+                }
+                ok(Value::Int(0))
+            }
+            "XSCREEN" => {
+                argc(&a, 2, 2, name)?;
+                self.screen = (int(&a, 0, name)?, int(&a, 1, name)?);
+                ok(Value::Int(0))
+            }
             _ => {
                 let _ = is_stmt;
                 Ok(None)
