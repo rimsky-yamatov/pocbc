@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.1]
+
+CI で見つかった問題の修正リリース(機能の変更なし)。
+
+### 修正
+- `android_project_generation` テストが git 管理外の空ディレクトリに依存していた
+- clippy の `not_unsafe_ptr_arg_deref` で CI が失敗していた(C ABI の不透明ハンドル)
+- Windows で bin と lib の `.pdb` が衝突する警告。ライブラリ crate 名を `pocbc_core` に変更(Android のネイティブライブラリは `libpocbc_core.so`)
+- Android の CI で `setup-android` が失敗していた。ランナーの SDK を使い、ライセンス同意・プラットフォーム・NDK を `sdkmanager` で用意する
+- Android ジョブが失敗してもバイナリのリリースは公開する(Android 成果物は成功時のみ添付)
+
 ## [0.2.0]
 
 PocketBasic 言語仕様書 v0.2 の最初の実装。
