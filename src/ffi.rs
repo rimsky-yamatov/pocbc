@@ -3,6 +3,10 @@
 //! The Android app (android/) calls the `Java_dev_pocbc_runtime_NativeBridge_*` functions. They
 //! are thin wrappers over the `pocbc_*` C functions, which a Swift host can call as well.
 //! Buffers cross the boundary as direct `ByteBuffer`s so no JNI array copies or extra crates are needed.
+// The `*mut Handle` arguments are opaque handles owned by the host (created by pocbc_start, freed by
+// pocbc_free); marking every accessor `unsafe` would only push the same contract onto each caller.
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
+
 use crate::gfx::Framebuffer;
 use crate::host::{Host, HostEvent, TouchKind};
 use crate::interp::{Interp, Options};
