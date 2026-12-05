@@ -258,14 +258,14 @@ fn example_tapbubbles_project() {
     let d = tmpdir("tapb");
     copy_dir(&ex, &d);
     let expected = fs::read_to_string(ex.parent().unwrap().join("expected/tapbubbles.out")).unwrap();
-    let run = || Command::new(bin()).args(["run", "--fast", "--script", "input.script"]).current_dir(&d).output().unwrap();
+    let run = || Command::new(bin()).args(["run", "--fast", "--frames", "600", "--script", "input.script"]).current_dir(&d).output().unwrap();
     let o = run();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!(String::from_utf8_lossy(&o.stdout), expected);
     // best score is persisted through PREF and loaded on the next run
     assert!(d.join(".pocbc/pref.txt").is_file());
     let again = run();
-    assert!(String::from_utf8_lossy(&again.stdout).ends_with("FINAL\t30\tBEST\t30\n"));
+    assert!(String::from_utf8_lossy(&again.stdout).starts_with("START BEST\t30\n"), "{}", String::from_utf8_lossy(&again.stdout));
     // builds to .pbc too
     assert!(Command::new(bin()).arg("build").current_dir(&d).output().unwrap().status.success());
 }
@@ -285,7 +285,7 @@ fn android_project_generation() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let out = d.join("build/android");
     let gradle = fs::read_to_string(out.join("app/build.gradle.kts")).unwrap();
-    assert!(gradle.contains("applicationId = \"com.example.tapbubbles\"") && gradle.contains("versionCode = 100"));
+    assert!(gradle.contains("applicationId = \"com.example.tapbubbles\"") && gradle.contains("versionCode = 200"));
     let manifest = fs::read_to_string(out.join("app/src/main/AndroidManifest.xml")).unwrap();
     assert!(manifest.contains("android:screenOrientation=\"portrait\""));
     let pbc = fs::read(out.join("app/src/main/assets/app.pbc")).unwrap();
@@ -297,8 +297,8 @@ fn android_project_generation() {
         assert!(!fs::read_to_string(out.join(rel)).unwrap().contains("{{"), "{}", rel);
     }
     // the generated app runs on the host layer: its pbc is the same image `run` accepts
-    let o = Command::new(bin()).args(["run", "--fast", "--script", "input.script"]).arg(out.join("app/src/main/assets/app.pbc")).current_dir(&d).output().unwrap();
-    assert!(String::from_utf8_lossy(&o.stdout).contains("FINAL\t30"), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "600", "--script", "input.script"]).arg(out.join("app/src/main/assets/app.pbc")).current_dir(&d).output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("GAMEOVER\t30"), "{}", String::from_utf8_lossy(&o.stderr));
 }
 
 #[test]

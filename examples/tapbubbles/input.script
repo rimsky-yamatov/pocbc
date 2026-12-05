@@ -1,5 +1,5 @@
 ' TapBubbles の自動プレイ用スクリプト
-'   pocbc run --fast --script input.script
+'   pocbc run --fast --frames 600 --script input.script
 ' frame command args   (frame = 完了した VSYNC の数)
 100 down 0 299 224
 101 up 0
@@ -9,3 +9,6 @@
 201 up 0
 260 down 0 10 10
 261 up 0
+' ゲームオーバー後(約430フレーム)に画面をタップしてやり直す
+500 down 0 180 320
+501 up 0
