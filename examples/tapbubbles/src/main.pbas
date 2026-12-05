@@ -1,40 +1,63 @@
 OPTION STRICT
 USE "bubble.pbas" AS BB
 
+' 全部の玉を消す(配列は参照で渡される)
+DEF CLEARALL(A[])
+  FOR I% = 0 TO BB.#MAXB - 1
+    A[I%].ALIVE% = FALSE
+  NEXT
+END
+
 DEF MAIN
-  VAR SCORE% = 0, BEST% = PREF("best", 0), FRAME% = 0
-  VAR T%, X%, Y%
+  VAR SCORE% = 0, BEST% = PREF("best", 0), FRAME% = 0, LIVES% = 3, OVER% = FALSE
+  VAR T%, X%, Y%, INTERVAL%
   DIM BS[BB.#MAXB] AS BB.BUBBLE
   XSCREEN 360, 640
   RANDOMIZE 1
-  WHILE FRAME% < 300
-    ' 20フレームごとに空きスロットへ1個生成
-    IF FRAME% MOD 20 == 0 THEN
-      FOR I% = 0 TO BB.#MAXB - 1
-        IF NOT BS[I%].ALIVE% THEN
-          BS[I%] = BB.MAKE(360)
-          BREAK
-        ENDIF
-      NEXT
-    ENDIF
-    ' タップした位置のシャボン玉を割る
-    IF TOUCHDOWN(0) THEN
-      TOUCH 0 OUT T%, X%, Y%
-      FOR I% = 0 TO BB.#MAXB - 1
-        IF BB.HITS%(BS[I%], X%, Y%) THEN
-          BS[I%].ALIVE% = FALSE
-          SCORE% += 10
-          PRINT "POP", I%, SCORE%
-        ENDIF
-      NEXT
-    ENDIF
-    ' 落下
-    FOR I% = 0 TO BB.#MAXB - 1
-      IF BS[I%].ALIVE% THEN
-        BS[I%].Y += BS[I%].SPD
-        IF BS[I%].Y > 660 THEN BS[I%].ALIVE% = FALSE
+  PRINT "START BEST", BEST%
+  CLEARALL BS
+  ' 戻る操作(ON BACK 未登録)でアプリが終わるまで続く
+  WHILE TRUE
+    IF OVER% THEN
+      ' ゲームオーバー: タップでやり直す
+      IF TOUCHDOWN(0) THEN
+        SCORE% = 0 : LIVES% = 3 : OVER% = FALSE : FRAME% = 0
+        CLEARALL BS
+        PRINT "RESTART"
       ENDIF
-    NEXT
+    ELSE
+      ' 点数が上がるほど出現が早くなる(最短8フレーム)
+      INTERVAL% = MAX(8, 20 - SCORE% DIV 100)
+      IF FRAME% MOD INTERVAL% == 0 THEN
+        FOR I% = 0 TO BB.#MAXB - 1
+          IF NOT BS[I%].ALIVE% THEN
+            BS[I%] = BB.MAKE(360)
+            BREAK
+          ENDIF
+        NEXT
+      ENDIF
+      ' タップした位置のシャボン玉を割る
+      IF TOUCHDOWN(0) THEN
+        TOUCH 0 OUT T%, X%, Y%
+        FOR I% = 0 TO BB.#MAXB - 1
+          IF BB.HITS%(BS[I%], X%, Y%) THEN
+            BS[I%].ALIVE% = FALSE
+            SCORE% += 10
+            PRINT "POP", I%, SCORE%
+            IF SCORE% > BEST% THEN BEST% = SCORE% : PREF "best", BEST%
+          ENDIF
+        NEXT
+      ENDIF
+      ' 落下。画面の下に抜けたらライフを1つ失う
+      FOR I% = 0 TO BB.#MAXB - 1
+        IF BS[I%].ALIVE% THEN
+          BS[I%].Y += BS[I%].SPD
+          IF BS[I%].Y > 660 THEN BS[I%].ALIVE% = FALSE : LIVES% -= 1 : PRINT "MISS", LIVES%
+        ENDIF
+      NEXT
+      IF LIVES% <= 0 THEN OVER% = TRUE : PRINT "GAMEOVER", SCORE%, "BEST", BEST%
+      FRAME% += 1
+    ENDIF
     ' 描画
     GCLS RGB(10, 10, 40)
     FOR I% = 0 TO BB.#MAXB - 1
@@ -45,9 +68,11 @@ DEF MAIN
     NEXT
     GPRINT 8, 8, "SCORE:" + STR$(SCORE%)
     GPRINT 8, 20, "BEST:" + STR$(BEST%)
+    GPRINT 8, 32, "LIVES:" + STR$(LIVES%)
+    IF OVER% THEN
+      GPRINT 120, 300, "GAME OVER", #RED
+      GPRINT 100, 320, "TAP TO RESTART", #WHITE
+    ENDIF
     VSYNC 1
-    FRAME% += 1
   WEND
-  IF SCORE% > BEST% THEN PREF "best", SCORE% : BEST% = SCORE%
-  PRINT "FINAL", SCORE%, "BEST", BEST%
 END

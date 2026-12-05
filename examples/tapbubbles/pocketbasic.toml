@@ -1,7 +1,7 @@
 [app]
 name = "TapBubbles"
 id = "com.example.tapbubbles"
-version = "0.1.0"
+version = "0.2.0"
 orientation = "portrait"
 screen = [360, 640]
 entry = "src/main.pbas"
