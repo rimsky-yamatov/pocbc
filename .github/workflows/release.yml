@@ -78,6 +78,8 @@ jobs:
     name: android runtime + sample APK
     needs: verify
     runs-on: ubuntu-latest
+    # the binaries must ship even if the Android pipeline breaks
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -88,8 +90,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Accept Android SDK licenses (the runner image already has the SDK and NDK)
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Prepare Android SDK / NDK (licenses, platform 34, NDK)
+        run: |
+          SDKM="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - run: cargo install cargo-ndk --locked
       - name: Build libpocbc_core.so for every ABI
         run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o android-libs build --release --lib --locked
@@ -117,6 +123,7 @@ jobs:
   release:
     name: publish release
     needs: [build, android]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
