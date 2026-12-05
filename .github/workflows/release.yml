@@ -88,9 +88,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses (the runner image already has the SDK and NDK)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: cargo install cargo-ndk --locked
-      - name: Build libpocbc.so for every ABI
+      - name: Build libpocbc_core.so for every ABI
         run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o android-libs build --release --lib --locked
       - name: Package jniLibs
         run: |
