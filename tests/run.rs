@@ -1,5 +1,5 @@
 //! Integration tests: golden-file cases + CLI behaviour.
-use pocbc::interp::Options;
+use pocbc_core::interp::Options;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -26,7 +26,7 @@ fn golden_cases() {
         }
         let src = fs::read_to_string(&p).unwrap();
         let opts = Options { fast: true, data_dir: tmpdir("golden"), ..Options::default() };
-        let res = pocbc::run_source(&src, opts);
+        let res = pocbc_core::run_source(&src, opts);
         let (out, err) = match res {
             Ok(o) => (o, None),
             Err((o, e)) => (o, Some(e)),
@@ -96,12 +96,12 @@ fn cli_use_project_and_errors() {
 fn frame_limit_and_watchdog() {
     let src = "DEF MAIN\n WHILE TRUE\n VSYNC 1\n WEND\nEND\n";
     let opts = Options { fast: true, max_frames: Some(5), data_dir: tmpdir("fl"), ..Options::default() };
-    assert!(pocbc::run_source(src, opts).is_ok());
+    assert!(pocbc_core::run_source(src, opts).is_ok());
 }
 
 #[test]
 fn syntax_error_reports_line() {
-    let r = pocbc::run_source("PRINT 1\nIF THEN\n", Options::default());
+    let r = pocbc_core::run_source("PRINT 1\nIF THEN\n", Options::default());
     let e = r.unwrap_err().1;
     assert!(e.starts_with("main.pbas:2:") && e.contains("構文エラー"), "{}", e);
 }
@@ -122,7 +122,7 @@ fn script_drives_touch_and_lifecycle() {
     let src = fs::read_to_string(ex.join("lifecycle.pbas")).unwrap();
     let script = fs::read_to_string(ex.join("lifecycle.script")).unwrap();
     let opts = Options { fast: true, script: Some(script), data_dir: tmpdir("script"), ..Options::default() };
-    let out = pocbc::run_source(&src, opts).unwrap();
+    let out = pocbc_core::run_source(&src, opts).unwrap();
     assert_eq!(
         out,
         "TAP\t1\tAT\t100\t200\nRELEASED\nPAUSE: saved\nRESUME: restored =\t1\nTAP\t2\tAT\t5\t6\nBACK pressed\n"
@@ -131,10 +131,10 @@ fn script_drives_touch_and_lifecycle() {
 
 #[test]
 fn script_parse_errors() {
-    assert!(pocbc::script::parse("3 down 0 1 2\n' c\n5 up 0\n").is_ok());
-    assert!(pocbc::script::parse("x down 0 1 2").is_err());
-    assert!(pocbc::script::parse("1 down 11 0 0").unwrap_err().contains("0〜9"));
-    assert!(pocbc::script::parse("1 jump").unwrap_err().contains("不明"));
+    assert!(pocbc_core::script::parse("3 down 0 1 2\n' c\n5 up 0\n").is_ok());
+    assert!(pocbc_core::script::parse("x down 0 1 2").is_err());
+    assert!(pocbc_core::script::parse("1 down 11 0 0").unwrap_err().contains("0〜9"));
+    assert!(pocbc_core::script::parse("1 jump").unwrap_err().contains("不明"));
 }
 
 #[test]
@@ -170,9 +170,9 @@ fn bytecode_roundtrip_all_sources() {
                 continue;
             }
             let src = fs::read_to_string(&p).unwrap();
-            let ast = pocbc::parser::parse(&src).unwrap_or_else(|e| panic!("{}: {}", p.display(), e));
-            let img = pocbc::bytecode::encode(&[("main.pbas".to_string(), ast.clone())], "meta");
-            let back = pocbc::bytecode::decode(&img).unwrap_or_else(|e| panic!("{}: {}", p.display(), e));
+            let ast = pocbc_core::parser::parse(&src).unwrap_or_else(|e| panic!("{}: {}", p.display(), e));
+            let img = pocbc_core::bytecode::encode(&[("main.pbas".to_string(), ast.clone())], "meta");
+            let back = pocbc_core::bytecode::decode(&img).unwrap_or_else(|e| panic!("{}: {}", p.display(), e));
             assert_eq!(format!("{:?}", back.modules[0].1), format!("{:?}", ast), "roundtrip differs for {}", p.display());
             assert_eq!(back.meta, "meta");
             n += 1;
@@ -235,7 +235,7 @@ fn examples_match_expected_output() {
         }
         let src = fs::read_to_string(ex.join(format!("{}.pbas", name))).unwrap();
         let opts = Options { fast: true, data_dir: tmpdir("ex"), ..Options::default() };
-        let out = pocbc::run_source(&src, opts).unwrap_or_else(|e| panic!("{}: {:?}", name, e));
+        let out = pocbc_core::run_source(&src, opts).unwrap_or_else(|e| panic!("{}: {:?}", name, e));
         assert_eq!(out, fs::read_to_string(&p).unwrap(), "example {}", name);
         n += 1;
     }
@@ -275,11 +275,12 @@ fn android_project_generation() {
     let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/tapbubbles");
     let d = tmpdir("android");
     copy_dir(&ex, &d);
+    fs::create_dir_all(d.join("assets")).unwrap();
     fs::write(d.join("assets/tap.txt"), "asset").unwrap();
     // fake prebuilt runtime libraries
     let libs = d.join("libs/arm64-v8a");
     fs::create_dir_all(&libs).unwrap();
-    fs::write(libs.join("libpocbc.so"), b"\x7fELF").unwrap();
+    fs::write(libs.join("libpocbc_core.so"), b"\x7fELF").unwrap();
     let o = Command::new(bin()).args(["android", "--jnilibs"]).arg(d.join("libs")).current_dir(&d).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let out = d.join("build/android");
@@ -290,7 +291,7 @@ fn android_project_generation() {
     let pbc = fs::read(out.join("app/src/main/assets/app.pbc")).unwrap();
     assert_eq!(&pbc[..4], b"PBC1");
     assert_eq!(fs::read_to_string(out.join("app/src/main/assets/tap.txt")).unwrap(), "asset");
-    assert!(out.join("app/src/main/jniLibs/arm64-v8a/libpocbc.so").is_file());
+    assert!(out.join("app/src/main/jniLibs/arm64-v8a/libpocbc_core.so").is_file());
     // no template placeholder may survive
     for rel in ["app/build.gradle.kts", "app/src/main/AndroidManifest.xml", "app/src/main/res/values/strings.xml", "app/src/main/res/values/pocbc.xml"] {
         assert!(!fs::read_to_string(out.join(rel)).unwrap().contains("{{"), "{}", rel);
@@ -302,7 +303,7 @@ fn android_project_generation() {
 
 #[test]
 fn android_helpers_and_bad_ids() {
-    use pocbc::androidgen::*;
+    use pocbc_core::androidgen::*;
     assert!(valid_application_id("com.example.app") && valid_application_id("a.b_c"));
     assert!(!valid_application_id("app") && !valid_application_id("com.1abc") && !valid_application_id("com..x") && !valid_application_id("com.ex-ample.app"));
     assert_eq!(version_code("0.1.0").unwrap(), 100);
