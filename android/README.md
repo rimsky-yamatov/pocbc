@@ -3,7 +3,7 @@
 PocketBasic のコア(Rust)を JNI 経由で呼ぶ Kotlin アプリのテンプレートです(仕様書 第2章・第17章)。
 
 ```
- Kotlin (dev.pocbc.runtime)                      Rust (libpocbc.so)
+ Kotlin (dev.pocbc.runtime)                      Rust (libpocbc_core.so)
  ┌────────────────────────────┐   JNI    ┌───────────────────────────────────┐
  │ MainActivity   ライフサイクル │ ───────▶ │ src/ffi.rs   pocbc_* / Java_…     │
  │ PocketBasicView 描画・タッチ │ ◀─────── │   └ ワーカースレッドでインタプリタ実行 │
@@ -21,12 +21,12 @@ PocketBasic のコア(Rust)を JNI 経由で呼ぶ Kotlin アプリのテンプ�
 ## 使い方
 
 ```
-pocbc android [プロジェクト] --jnilibs <libpocbc.so を入れたディレクトリ> -o build/android
+pocbc android [プロジェクト] --jnilibs <libpocbc_core.so を入れたディレクトリ> -o build/android
 cd build/android && gradle assembleDebug
 ```
 
-`--build debug|release` を付けると生成後に `gradle` まで実行します。`libpocbc.so` は、リリースの `pocbc-<tag>-android-jniLibs.zip` を展開するか、
-`cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o <dir> build --release --lib` で作れます(`<dir>/<abi>/libpocbc.so`)。
+`--build debug|release` を付けると生成後に `gradle` まで実行します。`libpocbc_core.so` は、リリースの `pocbc-<tag>-android-jniLibs.zip` を展開するか、
+`cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o <dir> build --release --lib` で作れます(`<dir>/<abi>/libpocbc_core.so`)。
 
 `template/` は `pocbc android` が埋め込んでいるファイルで、`{{APPLICATION_ID}}` などを `pocketbasic.toml` の値で置換します。
 

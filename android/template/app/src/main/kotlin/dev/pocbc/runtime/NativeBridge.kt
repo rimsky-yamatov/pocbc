@@ -3,7 +3,7 @@ package dev.pocbc.runtime
 import java.nio.ByteBuffer
 
 /**
- * JNI bridge to the PocketBasic core (libpocbc.so). All buffers are direct ByteBuffers.
+ * JNI bridge to the PocketBasic core (libpocbc_core.so). All buffers are direct ByteBuffers.
  * Function names/signatures must match src/ffi.rs (Java_dev_pocbc_runtime_NativeBridge_*).
  */
 object NativeBridge {
@@ -22,7 +22,7 @@ object NativeBridge {
     const val EVENT_BACK = 2
 
     init {
-        System.loadLibrary("pocbc")
+        System.loadLibrary("pocbc_core")
     }
 
     @JvmStatic external fun start(pbc: ByteBuffer, pbcLen: Int, dir: ByteBuffer, dirLen: Int, w: Int, h: Int): Long

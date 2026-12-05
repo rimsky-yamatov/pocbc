@@ -1,10 +1,10 @@
 //! Drives the C ABI exactly like the Android host does (worker thread, ticks, input, frame readback).
-use pocbc::bytecode;
-use pocbc::ffi::*;
+use pocbc_core::bytecode;
+use pocbc_core::ffi::*;
 use std::time::{Duration, Instant};
 
 fn pbc(src: &str) -> Vec<u8> {
-    let ast = pocbc::parser::parse(src).unwrap();
+    let ast = pocbc_core::parser::parse(src).unwrap();
     bytecode::encode(&[("main.pbas".to_string(), ast)], "name=t")
 }
 

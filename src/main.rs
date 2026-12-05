@@ -1,5 +1,5 @@
-use pocbc::interp::{Interp, Options};
-use pocbc::project::*;
+use pocbc_core::interp::{Interp, Options};
+use pocbc_core::project::*;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::exit;
@@ -70,7 +70,7 @@ fn cmd_new(args: &[String]) {
     println!("{} を作成しました。\n  cd {} && pocbc run", name, name);
 }
 
-fn load_bundle(path: &Path) -> (pocbc::interp::Bundle, PathBuf, Option<Manifest>) {
+fn load_bundle(path: &Path) -> (pocbc_core::interp::Bundle, PathBuf, Option<Manifest>) {
     if path.is_file() && path.extension().map(|e| e == "pbc").unwrap_or(false) {
         let data = fs::read(path).unwrap_or_else(|e| fail(&format!("{}: {}", path.display(), e)));
         let b = decode_pbc(&data).unwrap_or_else(|e| fail(&format!("{}: {}", path.display(), e)));
@@ -166,7 +166,7 @@ fn cmd_build(args: &[String]) {
     let (root, entry, m) = resolve_entry(&target).unwrap_or_else(|e| fail(&e));
     let bundle = collect_bundle(&entry).unwrap_or_else(|e| fail(&e));
     // verify that everything loads (syntax, USE cycles, name collisions)
-    pocbc::interp::Interp::new(bundle.clone(), Options::default(), Box::new(std::io::sink())).unwrap_or_else(|e| fail(&e));
+    pocbc_core::interp::Interp::new(bundle.clone(), Options::default(), Box::new(std::io::sink())).unwrap_or_else(|e| fail(&e));
     let name = m.as_ref().map(|m| m.name.clone()).unwrap_or_else(|| entry.file_stem().unwrap().to_string_lossy().to_string());
     let out = out.unwrap_or_else(|| root.join("build").join(format!("{}.pbc", name)));
     if let Some(p) = out.parent() {
@@ -195,7 +195,7 @@ fn cmd_pack(args: &[String]) {
 fn cmd_dump(args: &[String]) {
     let f = args.first().unwrap_or_else(|| fail("使い方: pocbc dump <x.pbc>"));
     let data = fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {}", f, e)));
-    print!("{}", pocbc::bytecode::dump(&data).unwrap_or_else(|e| fail(&format!("{}: {}", f, e))));
+    print!("{}", pocbc_core::bytecode::dump(&data).unwrap_or_else(|e| fail(&format!("{}: {}", f, e))));
 }
 
 fn cmd_android(args: &[String]) {
@@ -230,10 +230,10 @@ fn cmd_android(args: &[String]) {
     let (root, entry, m) = resolve_entry(&target).unwrap_or_else(|e| fail(&e));
     let m = m.unwrap_or_else(|| fail("pocbc android にはプロジェクトディレクトリ(pocketbasic.toml)を指定してください"));
     let bundle = collect_bundle(&entry).unwrap_or_else(|e| fail(&e));
-    pocbc::interp::Interp::new(bundle.clone(), Options::default(), Box::new(std::io::sink())).unwrap_or_else(|e| fail(&e));
+    pocbc_core::interp::Interp::new(bundle.clone(), Options::default(), Box::new(std::io::sink())).unwrap_or_else(|e| fail(&e));
     let out = out.unwrap_or_else(|| root.join("build").join("android"));
-    let opts = pocbc::androidgen::Options { out: out.clone(), jnilibs };
-    println!("{}", pocbc::androidgen::generate(&root, &m, &bundle, &opts).unwrap_or_else(|e| fail(&e)));
+    let opts = pocbc_core::androidgen::Options { out: out.clone(), jnilibs };
+    println!("{}", pocbc_core::androidgen::generate(&root, &m, &bundle, &opts).unwrap_or_else(|e| fail(&e)));
     if let Some(kind) = build {
         let task = if kind == "release" { "assembleRelease" } else { "assembleDebug" };
         println!("gradle {} を実行します…", task);

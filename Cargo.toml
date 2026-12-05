@@ -11,7 +11,8 @@ keywords = ["basic", "language", "interpreter", "smilebasic"]
 categories = ["compilers"]
 
 [lib]
-name = "pocbc"
+# not "pocbc": the binary has that name (Windows .pdb collision); Android loads libpocbc_core.so
+name = "pocbc_core"
 path = "src/lib.rs"
 crate-type = ["rlib", "cdylib"]
 

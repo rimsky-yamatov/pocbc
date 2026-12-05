@@ -125,16 +125,16 @@ pub fn generate(root: &Path, m: &Manifest, bundle: &Bundle, opts: &Options) -> R
         let dest = out.join("app/src/main/jniLibs");
         for e in fs::read_dir(j).map_err(|e| format!("{}: {}", j.display(), e))? {
             let p = e.map_err(|e| e.to_string())?.path();
-            let so = p.join("libpocbc.so");
+            let so = p.join("libpocbc_core.so");
             if p.is_dir() && so.is_file() {
                 let abi = p.file_name().unwrap().to_string_lossy().to_string();
                 fs::create_dir_all(dest.join(&abi)).map_err(|e| e.to_string())?;
-                fs::copy(&so, dest.join(&abi).join("libpocbc.so")).map_err(|e| e.to_string())?;
+                fs::copy(&so, dest.join(&abi).join("libpocbc_core.so")).map_err(|e| e.to_string())?;
                 abis.push(abi);
             }
         }
         if abis.is_empty() {
-            return Err(format!("{} に <abi>/libpocbc.so が見つかりません", j.display()));
+            return Err(format!("{} に <abi>/libpocbc_core.so が見つかりません", j.display()));
         }
         abis.sort();
     }
@@ -146,6 +146,6 @@ pub fn generate(root: &Path, m: &Manifest, bundle: &Bundle, opts: &Options) -> R
         vcode,
         pbc.len(),
         n_assets,
-        if abis.is_empty() { "なし(README の手順で libpocbc.so を用意してください)".to_string() } else { abis.join(", ") }
+        if abis.is_empty() { "なし(README の手順で libpocbc_core.so を用意してください)".to_string() } else { abis.join(", ") }
     ))
 }
