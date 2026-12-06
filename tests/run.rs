@@ -499,3 +499,24 @@ fn toml_screen_sets_the_initial_resolution() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(fs::read(&ppm).unwrap().starts_with(b"P6\n200 120\n255\n"));
 }
+
+#[test]
+fn gprint_scale_enlarges_text() {
+    let d = tmpdir("gprintscale");
+    let src = d.join("m.pbas");
+    // "I" is ".###." on its first row: with scale 4 that is x = 4..15, y = 0..3
+    fs::write(&src, "XSCREEN 40, 40\nGPRINT 0, 0, \"I\", #RED, 4\nVSYNC 1\n").unwrap();
+    let ppm = d.join("s.ppm");
+    let o = Command::new(bin()).args(["run", "--fast", "--screenshot"]).arg(&ppm).arg(&src).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let data = fs::read(&ppm).unwrap();
+    let header = b"P6\n40 40\n255\n";
+    let px = |x: usize, y: usize| {
+        let o = header.len() + (y * 40 + x) * 3;
+        [data[o], data[o + 1], data[o + 2]]
+    };
+    assert_eq!(px(8, 1), [255, 0, 0]);
+    assert_eq!(px(15, 3), [255, 0, 0]);
+    assert_eq!(px(2, 1), [0, 0, 0]);
+    assert_eq!(px(16, 1), [0, 0, 0]);
+}

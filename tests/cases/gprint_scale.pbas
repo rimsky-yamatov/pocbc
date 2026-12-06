@@ -1,0 +1,5 @@
+DEF MAIN
+  GPRINT 0, 0, "A", #RED, 3
+  GPRINT 0, 30, "A"
+  PRINT "OK"
+END
