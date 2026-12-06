@@ -49,13 +49,15 @@ pub struct Options {
     pub data_dir: PathBuf,
     /// input script text (see script.rs)
     pub script: Option<String>,
+    /// initial logical resolution (pocketbasic.toml `screen`; XSCREEN overrides it)
+    pub screen: (i64, i64),
     /// heap limit in bytes (spec: 128MB); exceeding it raises #E_MEMORY
     pub memory_limit: usize,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { max_frames: None, fast: false, gfx_log: false, watchdog: true, warn_cycles: false, data_dir: PathBuf::from(".pocbc"), script: None, memory_limit: 128 * 1024 * 1024 }
+        Options { max_frames: None, fast: false, gfx_log: false, watchdog: true, warn_cycles: false, data_dir: PathBuf::from(".pocbc"), script: None, screen: (360, 640), memory_limit: 128 * 1024 * 1024 }
     }
 }
 
@@ -348,6 +350,7 @@ macro_rules! loop_flow {
 
 impl Interp {
     pub fn new(bundle: Bundle, opts: Options, out: Box<dyn Write>) -> Result<Interp, String> {
+        let (sw, sh) = (opts.screen.0.clamp(1, 4096), opts.screen.1.clamp(1, 4096));
         let mut it = Interp {
             modules: Vec::new(),
             order: Vec::new(),
@@ -360,13 +363,13 @@ impl Interp {
             frame_count: 0,
             steps: 0,
             handlers: HashMap::new(),
-            screen: (360, 640),
+            screen: (sw, sh),
             prefs: None,
             slow_warned: false,
             cycle_warned: false,
             input: Input::default(),
             host: None,
-            fb: crate::gfx::Framebuffer::new(360, 640),
+            fb: crate::gfx::Framebuffer::new(sw, sh),
             script: Vec::new(),
             script_pos: 0,
             sources: bundle.files.iter().map(|f| (f.path.clone(), f.source.clone())).collect(),

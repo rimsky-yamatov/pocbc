@@ -115,10 +115,10 @@ pub struct Handle {
     thread: Option<JoinHandle<()>>,
 }
 
-fn worker(sh: Arc<Shared>, pbc: Vec<u8>, data_dir: String) {
+fn worker(sh: Arc<Shared>, pbc: Vec<u8>, data_dir: String, w: i64, h: i64) {
     let result: Result<(), String> = (|| {
         let bundle = crate::project::decode_pbc(&pbc)?;
-        let opts = Options { fast: true, data_dir: data_dir.into(), ..Options::default() };
+        let opts = Options { fast: true, data_dir: data_dir.into(), screen: (w, h), ..Options::default() };
         let mut it = Interp::new(bundle, opts, Box::new(LogWriter(sh.clone())))?;
         it.host = Some(Box::new(AppHost(sh.clone())));
         it.run()
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn pocbc_start(pbc: *const u8, pbc_len: usize, dir: *const
     let sh2 = sh.clone();
     // 64-bit devices get a deep stack for recursion up to the spec limit; 32-bit ones a smaller one
     let stack = if cfg!(target_pointer_width = "64") { 256 << 20 } else { 64 << 20 };
-    let t = std::thread::Builder::new().stack_size(stack).spawn(move || worker(sh2, pbc, dir));
+    let t = std::thread::Builder::new().stack_size(stack).spawn(move || worker(sh2, pbc, dir, w, h));
     match t {
         Ok(t) => Box::into_raw(Box::new(Handle { sh, thread: Some(t) })),
         Err(_) => std::ptr::null_mut(),
