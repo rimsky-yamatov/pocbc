@@ -324,9 +324,14 @@ impl Parser {
                 return Ok(StmtKind::Call { name: name.clone(), args: args.clone(), out });
             }
         }
-        // command form: NAME arg, arg [OUT ...]
+        // command form: NAME arg, arg [OUT ...]  (NAME may be namespaced: ALIAS.NAME arg, arg)
         self.pos = start;
-        let name = self.ident()?;
+        let mut name = self.ident()?;
+        if self.is_op(".") && matches!(self.toks.get(self.pos + 1).map(|t| &t.tok), Some(Tok::Ident(_))) {
+            self.pos += 1;
+            name.push('.');
+            name.push_str(&self.ident()?);
+        }
         let mut args = Vec::new();
         if !self.at_stmt_end() {
             args.push(self.parse_expr()?);
