@@ -102,23 +102,23 @@ jobs:
       - name: Package jniLibs
         run: |
           (cd android-libs && zip -qr "../pocbc-${GITHUB_REF_NAME}-android-jniLibs.zip" .)
-      - name: Build the sample APK
-        run: |
-          cargo run --locked -q -- android examples/tapbubbles --jnilibs android-libs -o "$RUNNER_TEMP/app"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Assemble
-        working-directory: ${{ runner.temp }}/app
-        run: gradle --no-daemon assembleDebug
-      - name: Collect
-        run: cp "$RUNNER_TEMP"/app/app/build/outputs/apk/debug/app-debug.apk "tapbubbles-${GITHUB_REF_NAME}-debug.apk"
+      - name: Build the sample APKs (tapbubbles, tetris)
+        run: |
+          for app in tapbubbles tetris; do
+            cargo run --locked -q -- android "examples/$app" --jnilibs android-libs -o "$RUNNER_TEMP/$app"
+            (cd "$RUNNER_TEMP/$app" && gradle --no-daemon assembleDebug)
+            cp "$RUNNER_TEMP/$app/app/build/outputs/apk/debug/app-debug.apk" "$app-${GITHUB_REF_NAME}-debug.apk"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: pocbc-android
           path: |
             pocbc-*-android-jniLibs.zip
             tapbubbles-*-debug.apk
+            tetris-*-debug.apk
 
   release:
     name: publish release
