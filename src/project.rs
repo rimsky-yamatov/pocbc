@@ -13,11 +13,13 @@ pub struct Manifest {
     pub orientation: String,
     pub screen: (i64, i64),
     pub entry: String,
+    /// launcher icon (PNG, square) relative to the project root
+    pub icon: Option<String>,
 }
 
 impl Default for Manifest {
     fn default() -> Self {
-        Manifest { name: "App".into(), id: "com.example.app".into(), version: "0.1.0".into(), orientation: "portrait".into(), screen: (360, 640), entry: "src/main.pbas".into() }
+        Manifest { name: "App".into(), id: "com.example.app".into(), version: "0.1.0".into(), orientation: "portrait".into(), screen: (360, 640), entry: "src/main.pbas".into(), icon: None }
     }
 }
 
@@ -61,6 +63,13 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
                 m.orientation = o;
             }
             "entry" => m.entry = unq(v),
+            "icon" => {
+                let p = unq(v);
+                if p.is_empty() || p.starts_with('/') || p.contains("..") || p.contains(':') || p.contains('\\') {
+                    return Err(format!("toml:{}: icon にはプロジェクト内の相対パス(例: assets/icon.png)を指定してください", i + 1));
+                }
+                m.icon = Some(p);
+            }
             "screen" => {
                 let nums: Vec<i64> = v.trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|x| x.trim().parse().ok()).collect();
                 if nums.len() != 2 {
@@ -217,6 +226,6 @@ pub fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) 
     Ok(())
 }
 
-pub const TEMPLATE_TOML: &str = "[app]\nname = \"{name}\"\nid = \"com.example.{id}\"\nversion = \"0.1.0\"\norientation = \"portrait\"\nscreen = [360, 640]\nentry = \"src/main.pbas\"\n";
+pub const TEMPLATE_TOML: &str = "[app]\nname = \"{name}\"\nid = \"com.example.{id}\"\nversion = \"0.1.0\"\norientation = \"portrait\"\nscreen = [360, 640]\nentry = \"src/main.pbas\"\n# icon = \"assets/icon.png\"   # ランチャーアイコン(正方形の PNG)。pocbc icon で下書きを作れる\n";
 
 pub const TEMPLATE_MAIN: &str = "OPTION STRICT\n\nDEF MAIN\n  VAR COUNT% = 0\n  XSCREEN 360, 640\n  PRINT \"HELLO, POCKETBASIC!\"\n  WHILE TRUE\n    GCLS #BLACK\n    GPRINT 8, 8, \"FRAME:\" + STR$(COUNT%)\n    COUNT% += 1\n    IF COUNT% >= 3 THEN BREAK\n    VSYNC 1\n  WEND\nEND\n";
