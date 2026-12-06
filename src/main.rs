@@ -22,6 +22,7 @@ run のオプション:
   --frames N       VSYNC を N 回通ったら正常終了する
   --script FILE    タッチ・イベントの入力スクリプトを与える(src/script.rs 参照)
   --fast           VSYNC / WAIT で待たない
+  --web [PORT]     ブラウザで遊ぶ(http://127.0.0.1:PORT/ 、既定 8080。マウス/タッチ/キーボード)
   --screenshot F   終了時の画面を PNG(または .ppm)で保存する
   --gfx-log        描画・音・UI命令を標準エラーに出力する
   --no-watchdog    5秒の強制停止を無効にする
@@ -89,9 +90,20 @@ fn cmd_run(args: &[String]) {
     let mut opts = Options::default();
     let mut target = PathBuf::from(".");
     let mut shot: Option<PathBuf> = None;
+    let mut web: Option<u16> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--web" => {
+                // optional port (default 8080)
+                match args.get(i + 1).and_then(|v| v.parse::<u16>().ok()) {
+                    Some(p) => {
+                        web = Some(p);
+                        i += 1;
+                    }
+                    None => web = Some(8080),
+                }
+            }
             "--screenshot" => {
                 i += 1;
                 shot = Some(PathBuf::from(args.get(i).unwrap_or_else(|| fail("--screenshot には出力先(.png / .ppm)が必要です"))));
@@ -114,8 +126,14 @@ fn cmd_run(args: &[String]) {
         }
         i += 1;
     }
-    let (bundle, root, _m) = load_bundle(&target);
+    let (bundle, root, m) = load_bundle(&target);
     opts.data_dir = root.join(".pocbc");
+    if let Some(m) = &m {
+        opts.screen = m.screen;
+    }
+    if let Some(port) = web {
+        run_web(bundle, m, &opts, port);
+    }
     // run on a big stack so that recursion up to depth 2000 is safe
     let h = std::thread::Builder::new()
         .stack_size(1 << 30)
@@ -276,4 +294,32 @@ fn cmd_icon(args: &[String]) {
     fs::create_dir_all(root.join("assets")).unwrap_or_else(|e| fail(&e.to_string()));
     fs::write(&out, pocbc_core::gfx::default_icon(&m.name, size).to_png()).unwrap_or_else(|e| fail(&e.to_string()));
     println!("{} を作成しました({}x{})。好きな画像に差し替えて、pocketbasic.toml に次を追加してください:\n  icon = \"assets/icon.png\"", out.display(), size, size);
+}
+
+/// Play in the browser: the program runs on the host layer, this thread relays its output.
+fn run_web(bundle: pocbc_core::interp::Bundle, m: Option<Manifest>, opts: &Options, port: u16) -> ! {
+    let img = encode_pbc(&bundle, m.as_ref()).unwrap_or_else(|e| fail(&e));
+    let (w, h) = m.as_ref().map(|m| (m.screen.0 as i32, m.screen.1 as i32)).unwrap_or((360, 640));
+    let dir = opts.data_dir.to_string_lossy().to_string();
+    let srv = pocbc_core::web::spawn(&img, &dir, w, h, port).unwrap_or_else(|e| fail(&format!("サーバーを起動できません(ポート {}): {}", port, e)));
+    println!("http://127.0.0.1:{}/ をブラウザで開いてください(Ctrl+C で終了)", srv.port);
+    loop {
+        print!("{}", srv.take_log());
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+        let st = srv.status();
+        if st != pocbc_core::ffi::STATUS_RUNNING {
+            print!("{}", srv.take_log());
+            let code = if st == pocbc_core::ffi::STATUS_ERROR {
+                eprintln!("{}", srv.error());
+                1
+            } else {
+                0
+            };
+            // leave the page a moment to show the final frame / status
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            srv.shutdown();
+            exit(code);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
 }

@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>pocbc</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ccc; font: 13px sans-serif; overflow: hidden; }
+  #c { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; touch-action: none; background: #000; }
+  #s { position: fixed; left: 8px; bottom: 6px; opacity: .6; }
+</style>
+<canvas id="c"></canvas>
+<div id="s">矢印/WASD・Space・Esc(戻る) ・ マウス/タッチ</div>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d'), st = document.getElementById('s');
+let gen = -1, W = 0, H = 0;
+const fire = (path, p) => fetch(path + '?' + new URLSearchParams(p)).catch(() => {});
+function fit() { if (!W) return; const s = Math.min(innerWidth / W, innerHeight / H); c.style.width = W * s + 'px'; c.style.height = H * s + 'px'; }
+addEventListener('resize', fit);
+
+async function loop() {
+  try {
+    const r = await fetch('/frame');
+    const gg = +r.headers.get('X-Gen'), w = +r.headers.get('X-W'), h = +r.headers.get('X-H');
+    const bytes = new Uint8ClampedArray(await r.arrayBuffer());
+    if (w !== W || h !== H) { W = w; H = h; c.width = w; c.height = h; fit(); }
+    if (gg !== gen && bytes.length === w * h * 4) { gen = gg; g.putImageData(new ImageData(bytes, w, h), 0, 0); }
+    const i = await (await fetch('/info')).json();
+    if (i.status !== 0) { st.textContent = 'プログラムが終了しました(ターミナルを確認)'; return; }
+  } catch (e) { st.textContent = '接続が切れました'; return; }
+  setTimeout(loop, 8);
+}
+loop();
+
+// touch / mouse: up to 10 pointers
+const slots = new Map();
+const xy = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+c.addEventListener('pointerdown', e => {
+  c.setPointerCapture(e.pointerId);
+  const used = new Set(slots.values()); let s = 0; while (used.has(s)) s++;
+  if (s > 9) return;
+  slots.set(e.pointerId, s); fire('/touch', { k: 0, id: s, ...xy(e) });
+});
+c.addEventListener('pointermove', e => { if (slots.has(e.pointerId)) fire('/touch', { k: 1, id: slots.get(e.pointerId), ...xy(e) }); });
+const up = e => { if (slots.has(e.pointerId)) { fire('/touch', { k: 2, id: slots.get(e.pointerId), ...xy(e) }); slots.delete(e.pointerId); } };
+c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+c.addEventListener('contextmenu', e => e.preventDefault());
+
+// keyboard -> KEYBOARD() text
+const names = { ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', ' ': 'SPACE', Enter: 'ENTER' };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' || e.key === 'Backspace') { fire('/event', { c: 2 }); e.preventDefault(); return; }
+  const n = names[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : null);
+  if (n) { fire('/key', { s: n }); e.preventDefault(); }
+});
+// ON PAUSE / ON RESUME when the tab is hidden / shown
+document.addEventListener('visibilitychange', () => fire('/event', { c: document.hidden ? 0 : 1 }));
+</script>

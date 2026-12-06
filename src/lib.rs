@@ -15,6 +15,7 @@ pub mod project;
 pub mod script;
 pub mod strict;
 pub mod value;
+pub mod web;
 
 #[global_allocator]
 static GLOBAL: alloc::CountingAlloc = alloc::CountingAlloc;
