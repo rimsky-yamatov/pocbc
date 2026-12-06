@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0]
+
+### 追加
+- アプリアイコン: `pocketbasic.toml` の `icon`(正方形の PNG)で指定。未指定ならアプリ名から自動生成。`pocbc icon` で下書きを作成。Android の mipmap として生成される
+- `pocbc run --web [PORT]`: PC のブラウザで遊べる(canvas 描画・マウス/タッチ・キーボード・タブの表示/非表示を ON PAUSE/RESUME に対応)。標準ライブラリのみで実装
+- 名前空間付きの関数をコマンド形式(`U.SHOW 1, "A"`)で呼べる
+- tetris にキーボード操作(矢印 / WASD / Space)
+
+### 修正
+- `pocketbasic.toml` の `screen` が論理解像度の既定として使われていなかった(ホストの画面サイズが最初の VSYNC で 360x640 に戻っていた)
+
 ## [0.2.4]
 
 ### 変更
