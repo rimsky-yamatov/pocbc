@@ -12,13 +12,15 @@
 | `ball.pbas` | 仕様書のサンプル(跳ね返るボール) |
 | `shapes.pbas` | 描画命令。`--screenshot` で PNG を保存 |
 | `lifecycle.pbas` + `lifecycle.script` | タッチ入力と ON PAUSE / RESUME / BACK |
+| `tetris/` | テトリス(ロジックは `logic.pbas` に分離、タッチ操作・ゴースト・ネクスト・レベル・ベスト保存) |
 | `tapbubbles/` | USE・STRUCT・タッチ・PREF を使ったゲーム(プロジェクト形式) |
 
 ```
 pocbc run examples/fizzbuzz.pbas
 pocbc run --frames 60 --fast --screenshot ball.png examples/ball.pbas
 pocbc run --fast --script examples/lifecycle.script examples/lifecycle.pbas
-cd examples/tapbubbles && pocbc run --fast --script input.script
+cd examples/tapbubbles && pocbc run --fast --frames 600 --script input.script
+cd examples/tetris && pocbc run                       # 画面をマウス/タッチ相当で操作するには Android ホストへ
 ```
 
 `expected/` は `cargo test` が照合する期待出力です。

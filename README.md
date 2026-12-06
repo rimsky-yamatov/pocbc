@@ -14,7 +14,7 @@ pocbc pack             # build/<名前>.zip を書き出し
 pocbc android          # Android の Gradle プロジェクトを生成(APK は gradle で)
 ```
 
-![TapBubbles](docs/tapbubbles.png)
+![TapBubbles](docs/tapbubbles.png) ![Tetris](docs/tetris.png)
 
 ## run のオプション
 
