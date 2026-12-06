@@ -345,3 +345,31 @@ fn kotlin_bridge_matches_native_exports() {
     }
     assert_eq!(n, 16);
 }
+
+#[test]
+fn tetris_logic_module() {
+    // tests/projects/tetrislogic/main.pbas exercises examples/tetris/src/logic.pbas (rotation, collision, locking, line clears)
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("tetrislogic");
+    fs::create_dir_all(d.join("src")).unwrap();
+    fs::copy(root.join("tests/projects/tetrislogic/pocketbasic.toml"), d.join("pocketbasic.toml")).unwrap();
+    fs::copy(root.join("tests/projects/tetrislogic/src/main.pbas"), d.join("src/main.pbas")).unwrap();
+    fs::copy(root.join("examples/tetris/src/logic.pbas"), d.join("src/logic.pbas")).unwrap();
+    let o = Command::new(bin()).args(["run", "--fast"]).arg(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), fs::read_to_string(root.join("tests/projects/tetrislogic/expected.out")).unwrap());
+}
+
+#[test]
+fn tetris_example_plays_with_a_fixed_seed() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("tetris");
+    copy_dir(&root.join("examples/tetris"), &d);
+    fs::create_dir_all(d.join(".pocbc")).unwrap();
+    fs::write(d.join(".pocbc/pref.txt"), "seed\tI\t7\n").unwrap();
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "120", "--script", "input.script"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    // 14 hard drops in the spawn column top out the stack; the next tap restarts
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "START\nGAMEOVER\t210\nSTART\n");
+    assert!(fs::read_to_string(d.join(".pocbc/pref.txt")).unwrap().contains("best\tI\t210"));
+}
