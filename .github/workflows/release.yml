@@ -105,9 +105,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build the sample APKs (tapbubbles, tetris)
+      - name: Build the sample APKs (tapbubbles, tetris, calculator)
         run: |
-          for app in tapbubbles tetris; do
+          for app in tapbubbles tetris calculator; do
             cargo run --locked -q -- android "examples/$app" --jnilibs android-libs -o "$RUNNER_TEMP/$app"
             (cd "$RUNNER_TEMP/$app" && gradle --no-daemon assembleDebug)
             cp "$RUNNER_TEMP/$app/app/build/outputs/apk/debug/app-debug.apk" "$app-${GITHUB_REF_NAME}-debug.apk"
@@ -119,6 +119,7 @@ jobs:
             pocbc-*-android-jniLibs.zip
             tapbubbles-*-debug.apk
             tetris-*-debug.apk
+            calculator-*-debug.apk
 
   release:
     name: publish release
