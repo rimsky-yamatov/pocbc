@@ -1,0 +1,138 @@
+' 電卓の自動操作。ボタンをタップして計算する(frame command id x y)
+'   pocbc run --fast --frames 400 --script input.script
+2 down 0 225 180
+3 up 0
+5 down 0 45 420
+6 up 0
+8 down 0 315 420
+9 up 0
+11 down 0 135 420
+12 up 0
+14 down 0 315 180
+15 up 0
+17 down 0 315 300
+18 up 0
+20 down 0 225 420
+21 up 0
+23 down 0 135 240
+24 up 0
+26 down 0 135 420
+27 up 0
+29 down 0 315 480
+30 up 0
+32 down 0 45 240
+33 up 0
+35 down 0 45 420
+36 up 0
+38 down 0 225 360
+39 up 0
+41 down 0 315 180
+42 up 0
+44 down 0 315 480
+45 up 0
+47 down 0 315 420
+48 up 0
+50 down 0 135 360
+51 up 0
+53 down 0 315 480
+54 up 0
+56 down 0 45 180
+57 up 0
+59 down 0 135 360
+60 up 0
+62 down 0 315 240
+63 up 0
+65 down 0 135 480
+66 up 0
+68 down 0 315 480
+69 up 0
+71 down 0 45 180
+72 up 0
+74 down 0 135 480
+75 up 0
+77 down 0 225 480
+78 up 0
+80 down 0 45 420
+81 up 0
+83 down 0 315 420
+84 up 0
+86 down 0 135 480
+87 up 0
+89 down 0 225 480
+90 up 0
+92 down 0 135 420
+93 up 0
+95 down 0 315 480
+96 up 0
+98 down 0 45 180
+99 up 0
+101 down 0 135 420
+102 up 0
+104 down 0 135 240
+105 up 0
+107 down 0 45 420
+108 up 0
+110 down 0 135 480
+111 up 0
+113 down 0 315 480
+114 up 0
+116 down 0 45 480
+117 up 0
+119 down 0 315 480
+120 up 0
+122 down 0 45 180
+123 up 0
+125 down 0 45 300
+126 up 0
+128 down 0 135 600
+129 up 0
+131 down 0 315 600
+132 up 0
+134 down 0 45 180
+135 up 0
+137 down 0 135 300
+138 up 0
+140 down 0 135 600
+141 up 0
+143 down 0 45 180
+144 up 0
+146 down 0 225 600
+147 up 0
+149 down 0 315 300
+150 up 0
+152 down 0 135 420
+153 up 0
+155 down 0 315 480
+156 up 0
+158 down 0 45 180
+159 up 0
+161 down 0 315 540
+162 up 0
+164 down 0 315 300
+165 up 0
+167 down 0 135 420
+168 up 0
+170 down 0 315 480
+171 up 0
+173 down 0 45 180
+174 up 0
+176 down 0 135 360
+177 up 0
+179 down 0 135 480
+180 up 0
+182 down 0 225 240
+183 up 0
+185 down 0 315 480
+186 up 0
+188 down 0 45 180
+189 up 0
+191 down 0 45 420
+192 up 0
+194 down 0 135 420
+195 up 0
+197 down 0 225 420
+198 up 0
+200 down 0 135 180
+201 up 0
+203 down 0 315 480
+204 up 0

@@ -1,0 +1,210 @@
+OPTION STRICT
+USE "calc.pbas" AS CC
+
+' 電卓: 四則演算・累乗(^)・括弧・%・平方根・三角関数・円周率・メモリー・履歴。
+'   タッチ: 下のボタンを押す。 キーボード(--web など): 数字と + - * / ^ % . ( ) 、 Enter または = で計算、
+'   Backspace で1文字消去、 C でクリア。
+'   計算式の評価は calc.pbas(再帰下降パーサ)で行う。
+
+CONST #GRID_Y = 150
+CONST #BW = 90
+CONST #BH = 60
+CONST #MAXLEN = 40
+
+VAR LABELS$ = ["C", "DEL", "(", ")", _
+               "SQRT", "^", "%", "/", _
+               "7", "8", "9", "*", _
+               "4", "5", "6", "-", _
+               "1", "2", "3", "+", _
+               "+/-", "0", ".", "=", _
+               "SIN", "COS", "TAN", "PI", _
+               "ANS", "M+", "MR", "MC"]
+VAR EXPR$ = "", RESULT$ = "", NOTE$ = "", ANS$ = "0", MEM = 0
+VAR FRESH% = FALSE, FLASH% = -1, FLASHT% = 0
+DIM HIST$[0]
+
+' 式に文字列を打ち込む。 = の直後は、演算子なら答えに続け、それ以外は新しい式を始める
+DEF TYPE_IN(S$)
+  GLOBAL EXPR$, RESULT$, NOTE$, ANS$, FRESH%
+  IF FRESH% THEN
+    IF LEN(S$) == 1 AND INSTR("+-*/^%", S$) >= 0 THEN EXPR$ = ANS$ ELSE EXPR$ = ""
+  ENDIF
+  FRESH% = FALSE
+  RESULT$ = "" : NOTE$ = ""
+  IF LEN(EXPR$) + LEN(S$) <= #MAXLEN THEN EXPR$ += S$
+END
+
+DEF DOEVAL
+  GLOBAL EXPR$, RESULT$, NOTE$, ANS$, FRESH%, HIST$
+  VAR R, MSG$, CODE%
+  IF EXPR$ == "" THEN RETURN
+  TRY
+    R = CC.EVAL(EXPR$)
+    ANS$ = CC.FMT$(R)
+    RESULT$ = ANS$ : NOTE$ = ""
+    PUSH HIST$, EXPR$ + " = " + ANS$
+    IF LEN(HIST$) > 3 THEN SHIFT(HIST$)
+    PRINT EXPR$, "=", ANS$
+    FRESH% = TRUE
+  CATCH MSG$, CODE%
+    RESULT$ = "ERROR" : NOTE$ = MSG$
+    PRINT EXPR$, "ERROR", MSG$
+  ENDTRY
+END
+
+' EXPR$ が "-(...)" ひとかたまりか
+DEF WRAPPED%()
+  GLOBAL EXPR$
+  VAR D% = 0, I%, C$
+  IF LEFT$(EXPR$, 2) != "-(" OR RIGHT$(EXPR$, 1) != ")" THEN RETURN FALSE
+  FOR I% = 1 TO LEN(EXPR$) - 1
+    C$ = MID$(EXPR$, I%, 1)
+    IF C$ == "(" THEN D% += 1
+    IF C$ == ")" THEN D% -= 1
+    IF D% == 0 AND I% < LEN(EXPR$) - 1 THEN RETURN FALSE
+  NEXT
+  RETURN TRUE
+END
+
+DEF TOGGLESIGN
+  GLOBAL EXPR$, RESULT$, ANS$, FRESH%
+  IF FRESH% THEN EXPR$ = ANS$
+  IF EXPR$ == "" THEN RETURN
+  IF WRAPPED%() THEN
+    EXPR$ = MID$(EXPR$, 2, LEN(EXPR$) - 3)
+  ELSE
+    EXPR$ = "-(" + EXPR$ + ")"
+  ENDIF
+  FRESH% = FALSE : RESULT$ = ""
+END
+
+' 式(なければ直前の答え)の値をメモリーに足す
+DEF MEMADD
+  GLOBAL EXPR$, RESULT$, NOTE$, ANS$, MEM
+  VAR S$ = EXPR$, R, MSG$, CODE%
+  IF S$ == "" THEN S$ = ANS$
+  TRY
+    R = CC.EVAL(S$)
+    MEM += R
+    NOTE$ = "M=" + CC.FMT$(MEM)
+  CATCH MSG$, CODE%
+    RESULT$ = "ERROR" : NOTE$ = MSG$
+  ENDTRY
+END
+
+DEF PRESS(L$)
+  GLOBAL EXPR$, RESULT$, NOTE$, ANS$, MEM, FRESH%
+  CASE L$
+    WHEN "C"
+      EXPR$ = "" : RESULT$ = "" : NOTE$ = "" : FRESH% = FALSE
+    WHEN "DEL"
+      IF FRESH% THEN
+        EXPR$ = ""
+      ELSEIF LEN(EXPR$) > 0 THEN
+        EXPR$ = LEFT$(EXPR$, LEN(EXPR$) - 1)
+      ENDIF
+      FRESH% = FALSE : RESULT$ = "" : NOTE$ = ""
+    WHEN "="
+      DOEVAL
+    WHEN "+/-"
+      TOGGLESIGN
+    WHEN "ANS"
+      TYPE_IN ANS$
+    WHEN "M+"
+      MEMADD
+    WHEN "MR"
+      TYPE_IN CC.FMT$(MEM)
+    WHEN "MC"
+      MEM = 0 : NOTE$ = "M CLEARED"
+    WHEN "SQRT", "SIN", "COS", "TAN"
+      TYPE_IN L$ + "("
+    OTHERWISE
+      TYPE_IN L$
+  ENDCASE
+END
+
+DEF KEYACT(K$)
+  IF K$ == "" THEN RETURN
+  IF K$ == "ENTER" OR K$ == "=" THEN
+    PRESS "="
+  ELSEIF K$ == "BACKSPACE" OR K$ == "DELETE" THEN
+    PRESS "DEL"
+  ELSEIF K$ == "C" THEN
+    PRESS "C"
+  ELSEIF K$ == "X" THEN
+    PRESS "*"
+  ELSEIF LEN(K$) == 1 AND INSTR("0123456789+-*/^%.()", K$) >= 0 THEN
+    PRESS K$
+  ENDIF
+END
+
+DEF HANDLEINPUT
+  GLOBAL LABELS$, FLASH%, FLASHT%
+  VAR T%, X%, Y%, ROW%, COL%, IDX%
+  KEYACT KEYBOARD()
+  IF TOUCHDOWN(0) THEN
+    TOUCH 0 OUT T%, X%, Y%
+    IF Y% >= #GRID_Y THEN
+      ROW% = (Y% - #GRID_Y) DIV #BH
+      COL% = X% DIV #BW
+      IF ROW% < 8 AND COL% < 4 THEN
+        IDX% = ROW% * 4 + COL%
+        FLASH% = IDX% : FLASHT% = 6
+        PRESS LABELS$[IDX%]
+      ENDIF
+    ENDIF
+  ENDIF
+END
+
+DEF BTNCOLOR%(L$)
+  IF L$ == "=" THEN RETURN RGB(40, 150, 70)
+  IF L$ == "C" OR L$ == "DEL" THEN RETURN RGB(170, 50, 50)
+  IF LEN(L$) == 1 AND INSTR("+-*/^%", L$) >= 0 THEN RETURN RGB(210, 120, 30)
+  IF LEN(L$) == 1 AND INSTR("0123456789.()", L$) >= 0 THEN RETURN RGB(60, 60, 78)
+  RETURN RGB(50, 80, 140)
+END
+
+DEF DRAWALL
+  GLOBAL LABELS$, EXPR$, RESULT$, NOTE$, MEM, HIST$, FLASH%, FLASHT%
+  VAR I%, BX%, BY%, L$, C%, TC%, S$, SC%
+  GCLS RGB(18, 18, 24)
+  ' 履歴(新しいものが下)
+  FOR I% = 0 TO LEN(HIST$) - 1
+    GPRINT 10, 8 + I% * 12, RIGHT$(HIST$[I%], 56), RGB(130, 130, 150)
+  NEXT
+  IF MEM != 0 THEN GPRINT 340, 8, "M", RGB(240, 200, 60), 2
+  ' 式と答え
+  S$ = EXPR$
+  IF LEN(S$) > 28 THEN S$ = ".." + RIGHT$(S$, 26)
+  GPRINT 10, 52, S$, #WHITE, 2
+  SC% = 3
+  IF LEN(RESULT$) > 17 THEN SC% = 2
+  IF RESULT$ == "ERROR" THEN
+    GPRINT 350 - LEN(RESULT$) * 6 * SC%, 88, RESULT$, RGB(255, 90, 90), SC%
+  ELSE
+    GPRINT 350 - LEN(RESULT$) * 6 * SC%, 88, RESULT$, RGB(120, 230, 150), SC%
+  ENDIF
+  GPRINT 10, 128, NOTE$, RGB(160, 160, 180)
+  GLINE 0, 142, 359, 142, RGB(70, 70, 90)
+  ' ボタン
+  FOR I% = 0 TO 31
+    BX% = (I% MOD 4) * #BW
+    BY% = #GRID_Y + (I% DIV 4) * #BH
+    L$ = LABELS$[I%]
+    C% = BTNCOLOR%(L$)
+    TC% = #WHITE
+    IF I% == FLASH% AND FLASHT% > 0 THEN C% = RGB(235, 235, 235) : TC% = RGB(20, 20, 30)
+    GFILL BX% + 3, BY% + 3, BX% + #BW - 4, BY% + #BH - 4, C%
+    GPRINT BX% + (#BW - LEN(L$) * 12) DIV 2, BY% + (#BH - 14) DIV 2, L$, TC%, 2
+  NEXT
+  IF FLASHT% > 0 THEN FLASHT% -= 1
+END
+
+DEF MAIN
+  XSCREEN 360, 640
+  WHILE TRUE
+    HANDLEINPUT
+    DRAWALL
+    VSYNC 1
+  WEND
+END
