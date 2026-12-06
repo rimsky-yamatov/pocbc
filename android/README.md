@@ -18,6 +18,12 @@ PocketBasic のコア(Rust)を JNI 経由で呼ぶ Kotlin アプリのテンプ�
 - `BEEP` / `SEPLAY` / `BGMPLAY` / `BGMSTOP` / `VOLUME` / `DIALOG` は `Sound.kt` が処理します。音声ファイルは `assets/` から読みます。
 - `PREF` / `SAVE` / `LOAD$` はアプリ専用領域(`filesDir/pocbc`)に保存されます。
 
+## アプリアイコン
+
+`pocketbasic.toml` の `[app]` に `icon = "assets/icon.png"`(プロジェクト内の相対パス、正方形の PNG、48〜1024 px、192 px 以上を推奨)を書くと、ランチャーアイコンになります。
+未指定ならアプリ名から色と頭文字を決めたアイコンを自動生成します。`pocbc icon` で下書き(`assets/icon.png`)を作れます。
+アイコンは `res/mipmap-xxxhdpi/ic_launcher.png` として入り、`assets/` には重ねて入りません(Android 8 以降のアダプティブアイコンは未対応で、従来形式のアイコンが使われます)。
+
 ## 使い方
 
 ```

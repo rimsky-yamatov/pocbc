@@ -12,7 +12,10 @@ pocbc build            # build/<名前>.pbc を生成
 pocbc dump build/myapp.pbc   # .pbc の中身を表示
 pocbc pack             # build/<名前>.zip を書き出し
 pocbc android          # Android の Gradle プロジェクトを生成(APK は gradle で)
+pocbc icon             # ランチャーアイコンの下書きを assets/icon.png に生成
 ```
+
+スマホ向けのプログラムも、PC のブラウザで遊べます: `pocbc run --web`(例: `cd examples/tetris && pocbc run --web`)。
 
 ![TapBubbles](docs/tapbubbles.png) ![Tetris](docs/tetris.png)
 
@@ -22,6 +25,7 @@ pocbc android          # Android の Gradle プロジェクトを生成(APK は 
 |---|---|
 | `--frames N` | VSYNC を N 回通ったら正常終了 |
 | `--fast` | VSYNC / WAIT で待たない |
+| `--web [PORT]` | ブラウザで遊ぶ(`http://127.0.0.1:PORT/`、既定 8080)。マウス/タッチ/キーボード対応 |
 | `--script FILE` | タッチ・ON PAUSE/RESUME/BACK などの入力を再現([形式](src/script.rs)) |
 | `--screenshot F` | 終了時の画面を PNG(`.ppm` なら PPM)で保存 |
 | `--gfx-log` | 描画・音・UI 命令を標準エラーに出力 |
@@ -38,8 +42,8 @@ pocbc android          # Android の Gradle プロジェクトを生成(APK は 
 - 13: `TRY / CATCH / THROW` とエラー定数
 - 14: `.pbc` バイナリ形式(ヘッダ・定数プール・関数テーブル・コード・行番号)、参照カウント相当の挙動と `--warn-cycles`
 - 15: `USE`(名前空間・衝突/循環のビルドエラー)、`pocketbasic.toml`
-- 16(CLI 部分): `new / run / build / pack / dump / android`
-- 17: Android 配布(Kotlin ホスト + JNI。`pocbc android` で Gradle プロジェクトを生成、APK/AAB は gradle)。詳細は [android/README.md](android/README.md)
+- 16(CLI 部分): `new / run / build / pack / dump / android / icon`、PC のブラウザで遊べる `run --web`
+- 17: Android 配布(Kotlin ホスト + JNI。`pocbc android` で Gradle プロジェクトを生成、APK/AAB は gradle)。ランチャーアイコンは `pocketbasic.toml` の `icon = "assets/icon.png"`(正方形の PNG、48〜1024 px)で指定、未指定ならアプリ名から自動生成。詳細は [android/README.md](android/README.md)
 - 19: 実行時制限値(深さ・配列・辞書・文字列・5 秒強制停止・100ms 警告・メモリ 128MB)
 - `OPTION STRICT` はビルド時に未宣言変数を検出
 
