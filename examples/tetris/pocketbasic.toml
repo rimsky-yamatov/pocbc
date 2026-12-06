@@ -1,0 +1,7 @@
+[app]
+name = "Tetris"
+id = "com.example.tetris"
+version = "0.1.0"
+orientation = "portrait"
+screen = [360, 640]
+entry = "src/main.pbas"
