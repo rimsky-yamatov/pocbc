@@ -389,3 +389,63 @@ fn namespaced_commands_without_parentheses() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!(String::from_utf8_lossy(&o.stdout), "SHOW\t1\tA\nSHOW\t2\tB\n7,7,7\t6\n");
 }
+
+#[test]
+fn launcher_icons() {
+    use pocbc_core::androidgen::{icon_for, png_size};
+    use pocbc_core::project::{parse_manifest, Manifest};
+    let d = tmpdir("icon");
+    let gen = |name: &str| -> Vec<u8> { pocbc_core::gfx::default_icon(name, 192).to_png() };
+    // default icon: a square PNG whose colour depends on the name
+    let (a, src) = icon_for(&d, &Manifest::default()).unwrap();
+    assert_eq!(png_size(&a).unwrap(), (192, 192));
+    assert!(src.contains("自動生成"));
+    assert_ne!(gen("Alpha"), gen("Bravo"));
+    // custom icon: validated, not decoded
+    fs::create_dir_all(d.join("assets")).unwrap();
+    let m = parse_manifest("[app]\nname = \"x\"\nicon = \"assets/i.png\"\n").unwrap();
+    assert_eq!(m.icon.as_deref(), Some("assets/i.png"));
+    assert!(icon_for(&d, &m).unwrap_err().contains("読めません"));
+    fs::write(d.join("assets/i.png"), b"GIF89a-not-a-png-file-at-all-xxxxxxxxxxxxxxxxx").unwrap();
+    assert!(icon_for(&d, &m).unwrap_err().contains("PNG"));
+    let wide = pocbc_core::gfx::Framebuffer::new(256, 128).to_png();
+    fs::write(d.join("assets/i.png"), &wide).unwrap();
+    assert!(icon_for(&d, &m).unwrap_err().contains("正方形"));
+    let tiny = pocbc_core::gfx::Framebuffer::new(32, 32).to_png();
+    fs::write(d.join("assets/i.png"), &tiny).unwrap();
+    assert!(icon_for(&d, &m).unwrap_err().contains("48"));
+    let ok = pocbc_core::gfx::Framebuffer::new(256, 256).to_png();
+    fs::write(d.join("assets/i.png"), &ok).unwrap();
+    assert!(icon_for(&d, &m).unwrap().1.contains("256px"));
+    // unsafe paths in the manifest are rejected
+    for bad in ["../x.png", "/etc/x.png", "a\\\\b.png"] {
+        assert!(parse_manifest(&format!("[app]\nicon = \"{}\"\n", bad)).is_err(), "{}", bad);
+    }
+}
+
+#[test]
+fn android_project_has_launcher_icon() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("androidicon");
+    copy_dir(&root.join("examples/tetris"), &d);
+    // the example declares icon = "assets/icon.png"; it must become a mipmap and not an asset
+    let o = Command::new(bin()).args(["android"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let out = d.join("build/android/app/src/main");
+    let icon = fs::read(out.join("res/mipmap-xxxhdpi/ic_launcher.png")).unwrap();
+    assert_eq!(icon, fs::read(d.join("assets/icon.png")).unwrap());
+    assert!(!out.join("assets/icon.png").exists());
+    let manifest = fs::read_to_string(out.join("AndroidManifest.xml")).unwrap();
+    assert!(manifest.contains("android:icon=\"@mipmap/ic_launcher\"") && manifest.contains("android:roundIcon=\"@mipmap/ic_launcher\""));
+    // without an icon key a default one is generated
+    let toml = fs::read_to_string(d.join("pocketbasic.toml")).unwrap().replace("icon = \"assets/icon.png\"\n", "");
+    fs::write(d.join("pocketbasic.toml"), toml).unwrap();
+    let o = Command::new(bin()).args(["android"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success());
+    let icon = fs::read(out.join("res/mipmap-xxxhdpi/ic_launcher.png")).unwrap();
+    assert_eq!(pocbc_core::androidgen::png_size(&icon).unwrap(), (192, 192));
+    // `pocbc icon` refuses to overwrite without --force
+    let o = Command::new(bin()).args(["icon"]).current_dir(&d).output().unwrap();
+    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("--force"));
+    assert!(Command::new(bin()).args(["icon", "--force"]).current_dir(&d).output().unwrap().status.success());
+}
