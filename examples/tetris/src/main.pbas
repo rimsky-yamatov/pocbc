@@ -3,6 +3,7 @@ USE "logic.pbas" AS TT
 
 ' ---- 操作(タッチ) ----
 '   盤面のタップ = ハードドロップ / 下のボタン: [LEFT] [ROT] [RIGHT] [DOWN](押し続けで連打)
+'   キーボード: ←→ か A/D = 移動、↑ か W = 回転、↓ か S = 1段下げ、Space = ハードドロップ
 '   ゲームオーバー後は画面をタップでやり直し
 ' 固定の乱数で動かしたいとき(テスト用)は PREF "seed" に 0 以外を保存しておく。
 
@@ -95,9 +96,28 @@ DEF ACT(X%, Y%, RPT%)
   ENDIF
 END
 
+' キーボード(--web のブラウザ / Android の外付けキーボードなど): KEYBOARD() が返すキー名
+DEF KEYACT(K$)
+  GLOBAL OVER%, SCORE%
+  IF K$ == "" THEN RETURN
+  IF OVER% THEN
+    IF K$ == "SPACE" OR K$ == "ENTER" THEN RESETGAME
+    RETURN
+  ENDIF
+  CASE K$
+    WHEN "LEFT", "A" : TRYMOVE%(-1, 0)
+    WHEN "RIGHT", "D" : TRYMOVE%(1, 0)
+    WHEN "UP", "W" : TRYROT
+    WHEN "DOWN", "S"
+      IF TRYMOVE%(0, 1) THEN SCORE% += 1
+    WHEN "SPACE" : HARDDROP
+  ENDCASE
+END
+
 DEF HANDLEINPUT
   GLOBAL OVER%, HOLD%
   VAR T%, X%, Y%
+  KEYACT KEYBOARD()
   TOUCH 0 OUT T%, X%, Y%
   IF TOUCHDOWN(0) THEN
     HOLD% = 0
