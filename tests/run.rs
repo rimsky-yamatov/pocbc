@@ -449,3 +449,53 @@ fn android_project_has_launcher_icon() {
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("--force"));
     assert!(Command::new(bin()).args(["icon", "--force"]).current_dir(&d).output().unwrap().status.success());
 }
+
+#[test]
+fn tetris_keyboard_matches_touch() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("tetriskeys");
+    copy_dir(&root.join("examples/tetris"), &d);
+    fs::create_dir_all(d.join(".pocbc")).unwrap();
+    fs::write(d.join(".pocbc/pref.txt"), "seed\tI\t7\n").unwrap();
+    let mut script = String::new();
+    for i in 0..14 {
+        script.push_str(&format!("{} key SPACE\n", 2 + i * 2));
+    }
+    fs::write(d.join("keys.script"), script).unwrap();
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "120", "--script", "keys.script"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    // Space hard-drops exactly like tapping the board, so the run matches the touch-driven one
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "START\nGAMEOVER\t210\nSTART\n");
+}
+
+#[test]
+fn run_web_serves_over_the_cli() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("cliweb");
+    copy_dir(&root.join("examples/tapbubbles"), &d);
+    let mut child = Command::new(bin()).args(["run", "--web", "0"]).current_dir(&d).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap());
+    let mut line = String::new();
+    out.read_line(&mut line).unwrap();
+    // "http://127.0.0.1:PORT/ をブラウザで開いてください..."
+    let port: u16 = line.trim_start_matches("http://127.0.0.1:").split('/').next().unwrap().parse().unwrap();
+    let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(s, "GET /info HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").unwrap();
+    let mut resp = String::new();
+    s.read_to_string(&mut resp).unwrap();
+    child.kill().unwrap();
+    assert!(resp.contains("\"w\":360") && resp.contains("\"h\":640"), "{}", resp);
+}
+
+#[test]
+fn toml_screen_sets_the_initial_resolution() {
+    let d = tmpdir("screen");
+    fs::create_dir_all(d.join("src")).unwrap();
+    fs::write(d.join("pocketbasic.toml"), "[app]\nname = \"s\"\nscreen = [200, 120]\nentry = \"src/main.pbas\"\n").unwrap();
+    fs::write(d.join("src/main.pbas"), "DEF MAIN\n GFILL 0, 0, 199, 119, #RED\n VSYNC 1\nEND\n").unwrap();
+    let ppm = d.join("s.ppm");
+    let o = Command::new(bin()).args(["run", "--fast", "--screenshot"]).arg(&ppm).arg(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(fs::read(&ppm).unwrap().starts_with(b"P6\n200 120\n255\n"));
+}
