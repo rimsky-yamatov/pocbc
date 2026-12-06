@@ -373,3 +373,19 @@ fn tetris_example_plays_with_a_fixed_seed() {
     assert_eq!(String::from_utf8_lossy(&o.stdout), "START\nGAMEOVER\t210\nSTART\n");
     assert!(fs::read_to_string(d.join(".pocbc/pref.txt")).unwrap().contains("best\tI\t210"));
 }
+
+#[test]
+fn namespaced_commands_without_parentheses() {
+    let d = tmpdir("nscmd");
+    fs::create_dir_all(d.join("src")).unwrap();
+    fs::write(d.join("pocketbasic.toml"), "[app]\nname = \"n\"\nentry = \"src/main.pbas\"\n").unwrap();
+    fs::write(d.join("src/util.pbas"), "COMMON DEF SHOW(A%, B$)\n PRINT \"SHOW\", A%, B$\nEND\nCOMMON DEF FILL(X%[], V%)\n FOR I% = 0 TO LEN(X%) - 1\n X%[I%] = V%\n NEXT\nEND\n").unwrap();
+    fs::write(
+        d.join("src/main.pbas"),
+        "USE \"util.pbas\" AS U\nSTRUCT P\n HP%\nENDSTRUCT\nDEF MAIN\n DIM A%[3]\n VAR E AS P\n U.SHOW 1, \"A\"\n U.SHOW(2, \"B\")\n U.FILL A%, 7\n E.HP% = 5\n E.HP% += 1\n PRINT JOIN$(A%, \",\"), E.HP%\nEND\n",
+    )
+    .unwrap();
+    let o = Command::new(bin()).args(["run", "--fast"]).arg(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "SHOW\t1\tA\nSHOW\t2\tB\n7,7,7\t6\n");
+}
