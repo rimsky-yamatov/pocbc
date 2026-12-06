@@ -8,7 +8,7 @@
   #s { position: fixed; left: 8px; bottom: 6px; opacity: .6; }
 </style>
 <canvas id="c"></canvas>
-<div id="s">矢印/WASD・Space・Esc(戻る) ・ マウス/タッチ</div>
+<div id="s">キーボード・マウス/タッチ・Esc = 戻る</div>
 <script>
 const c = document.getElementById('c'), g = c.getContext('2d'), st = document.getElementById('s');
 let gen = -1, W = 0, H = 0;
@@ -45,9 +45,9 @@ c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 c.addEventListener('contextmenu', e => e.preventDefault());
 
 // keyboard -> KEYBOARD() text
-const names = { ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', ' ': 'SPACE', Enter: 'ENTER' };
+const names = { ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', ' ': 'SPACE', Enter: 'ENTER', Backspace: 'BACKSPACE', Delete: 'DELETE' };
 addEventListener('keydown', e => {
-  if (e.key === 'Escape' || e.key === 'Backspace') { fire('/event', { c: 2 }); e.preventDefault(); return; }
+  if (e.key === 'Escape') { fire('/event', { c: 2 }); e.preventDefault(); return; }
   const n = names[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : null);
   if (n) { fire('/key', { s: n }); e.preventDefault(); }
 });
