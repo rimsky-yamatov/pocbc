@@ -12,6 +12,8 @@ const HELP: &str = "pocbc - PocketBasic 処理系 (v0.2)
   pocbc build [パス] [-o 出力] .pbc を生成 (既定: build/<アプリ名>.pbc)
   pocbc pack [パス] [-o 出力]  プロジェクトをZIPで書き出す
   pocbc dump <x.pbc>          .pbc の中身(定数・関数テーブル)を表示
+  pocbc icon [パス] [--size N] [--force]
+                              ランチャーアイコンの下書き(assets/icon.png)を生成
   pocbc android [パス] [-o 出力] [--jnilibs DIR] [--build debug|release]
                               Android の Gradle プロジェクトを生成(APK/AAB は gradle で作成)
   pocbc --version | --help
@@ -49,6 +51,7 @@ fn main() {
         "pack" => cmd_pack(rest),
         "dump" => cmd_dump(rest),
         "android" => cmd_android(rest),
+        "icon" => cmd_icon(rest),
         other => fail(&format!("不明なコマンド: {}\n\n{}", other, HELP)),
     }
 }
@@ -245,4 +248,32 @@ fn cmd_android(args: &[String]) {
     } else {
         println!("次: cd {} && gradle assembleDebug", out.display());
     }
+}
+
+fn cmd_icon(args: &[String]) {
+    let mut target = PathBuf::from(".");
+    let mut force = false;
+    let mut size: i64 = 512;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--force" => force = true,
+            "--size" => {
+                i += 1;
+                size = args.get(i).and_then(|v| v.parse().ok()).filter(|v| (48..=1024).contains(v)).unwrap_or_else(|| fail("--size には 48〜1024 の数値が必要です"));
+            }
+            s if s.starts_with('-') => fail(&format!("不明なオプション: {}", s)),
+            s => target = PathBuf::from(s),
+        }
+        i += 1;
+    }
+    let (root, _entry, m) = resolve_entry(&target).unwrap_or_else(|e| fail(&e));
+    let m = m.unwrap_or_else(|| fail("pocbc icon にはプロジェクトディレクトリ(pocketbasic.toml)を指定してください"));
+    let out = root.join("assets/icon.png");
+    if out.exists() && !force {
+        fail(&format!("{} は既に存在します(上書きするには --force)", out.display()));
+    }
+    fs::create_dir_all(root.join("assets")).unwrap_or_else(|e| fail(&e.to_string()));
+    fs::write(&out, pocbc_core::gfx::default_icon(&m.name, size).to_png()).unwrap_or_else(|e| fail(&e.to_string()));
+    println!("{} を作成しました({}x{})。好きな画像に差し替えて、pocketbasic.toml に次を追加してください:\n  icon = \"assets/icon.png\"", out.display(), size, size);
 }
