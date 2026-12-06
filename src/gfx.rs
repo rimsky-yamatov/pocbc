@@ -106,6 +106,23 @@ impl Framebuffer {
         }
     }
 
+    /// Like `text`, with every font pixel drawn as a `scale`×`scale` block.
+    pub fn text_scaled(&mut self, x: i64, y: i64, s: &str, scale: i64, c: u32) {
+        let mut cx = x;
+        for ch in s.chars() {
+            let g = glyph(ch.to_ascii_uppercase());
+            for (ry, row) in g.iter().enumerate() {
+                for (rx, b) in row.bytes().enumerate() {
+                    if b == b'#' {
+                        let (px, py) = (cx + rx as i64 * scale, y + ry as i64 * scale);
+                        self.fill(px, py, px + scale - 1, py + scale - 1, c);
+                    }
+                }
+            }
+            cx += 6 * scale;
+        }
+    }
+
     pub fn to_ppm(&self) -> Vec<u8> {
         let mut out = format!("P6\n{} {}\n255\n", self.w, self.h).into_bytes();
         for p in &self.px {
@@ -222,4 +239,40 @@ fn glyph(c: char) -> [&'static str; 7] {
         '@' => [".###.", "#...#", "#.###", "#.#.#", "#.###", "#....", ".####"],
         _ => BOX,
     }
+}
+
+fn hsv(h: f64, s: f64, v: f64) -> u32 {
+    let c = v * s;
+    let hp = (h % 360.0) / 60.0;
+    let x = c * (1.0 - (hp % 2.0 - 1.0).abs());
+    let (r, g, b) = match hp as i64 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let m = v - c;
+    let q = |f: f64| ((f + m) * 255.0).round() as u32;
+    0xFF00_0000 | (q(r) << 16) | (q(g) << 8) | q(b)
+}
+
+/// Launcher icon used when a project has none: a vertical gradient (hue derived from the app name)
+/// with the app's first letter or digit. `size` is the edge length in pixels.
+pub fn default_icon(name: &str, size: i64) -> Framebuffer {
+    let hue = name.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32)) % 360;
+    let mut fb = Framebuffer::new(size, size);
+    for y in 0..size {
+        let t = y as f64 / size as f64;
+        let c = hsv(hue as f64, 0.65, 0.95 - 0.35 * t);
+        fb.fill(0, y, size - 1, y, c);
+    }
+    let letter = name.chars().find(|c| c.is_ascii_alphanumeric()).unwrap_or('P').to_ascii_uppercase().to_string();
+    let scale = (size / 11).max(1);
+    let (w, h) = (5 * scale, 7 * scale);
+    let (x, y) = ((size - w) / 2, (size - h) / 2);
+    fb.text_scaled(x + scale / 2, y + scale / 2, &letter, scale, 0xFF00_0000 | (0x20 << 16) | (0x20 << 8) | 0x30);
+    fb.text_scaled(x, y, &letter, scale, WHITE);
+    fb
 }
