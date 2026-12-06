@@ -1,0 +1,47 @@
+USE "calc.pbas" AS CC
+
+DEF SHOW(S$)
+  VAR R
+  TRY
+    R = CC.EVAL(S$)
+    PRINT S$, "=", CC.FMT$(R)
+  CATCH M$, C%
+    PRINT S$, "ERR", C%, M$
+  ENDTRY
+END
+
+DEF MAIN
+  SHOW "1+2*3"
+  SHOW "(1+2)*3"
+  SHOW "2^3^2"
+  SHOW "-2^2"
+  SHOW "2^-1"
+  SHOW "2*-3"
+  SHOW "7/2"
+  SHOW "10-4-3"
+  SHOW "100/10/5"
+  SHOW "50%"
+  SHOW "200*10%"
+  SHOW "0.1+0.2"
+  SHOW "1/3"
+  SHOW "SQRT(16)+SQRT(2)"
+  SHOW "sqrt(9)"
+  SHOW "ABS(-3.5)"
+  SHOW "SIN(0)+COS(0)"
+  SHOW "PI*2"
+  SHOW "ROUND(2.5)+FLOOR(-0.5)"
+  SHOW " 1 + 2 "
+  SHOW "((2))"
+  SHOW "1/0"
+  SHOW "1+"
+  SHOW "2*(3"
+  SHOW "(1))"
+  SHOW ""
+  SHOW "1.2.3"
+  SHOW "SQRT(-1)"
+  SHOW "(-8)^0.5"
+  SHOW "FOO(1)"
+  SHOW "10^400"
+  SHOW "1e3"
+  SHOW "3 4"
+END

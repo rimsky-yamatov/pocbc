@@ -230,8 +230,8 @@ fn examples_match_expected_output() {
     for e in fs::read_dir(ex.join("expected")).unwrap() {
         let p = e.unwrap().path();
         let name = p.file_stem().unwrap().to_string_lossy().to_string();
-        if name == "tapbubbles" {
-            continue;
+        if name == "tapbubbles" || name == "calculator" {
+            continue; // project examples with their own tests
         }
         let src = fs::read_to_string(ex.join(format!("{}.pbas", name))).unwrap();
         let opts = Options { fast: true, data_dir: tmpdir("ex"), ..Options::default() };
@@ -519,4 +519,63 @@ fn gprint_scale_enlarges_text() {
     assert_eq!(px(15, 3), [255, 0, 0]);
     assert_eq!(px(2, 1), [0, 0, 0]);
     assert_eq!(px(16, 1), [0, 0, 0]);
+}
+
+#[test]
+fn calculator_evaluator() {
+    // precedence, right-associative ^, unary minus, %, functions and every error path of calc.pbas
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("calclogic");
+    fs::create_dir_all(d.join("src")).unwrap();
+    fs::copy(root.join("tests/projects/calclogic/pocketbasic.toml"), d.join("pocketbasic.toml")).unwrap();
+    fs::copy(root.join("tests/projects/calclogic/src/main.pbas"), d.join("src/main.pbas")).unwrap();
+    fs::copy(root.join("examples/calculator/src/calc.pbas"), d.join("src/calc.pbas")).unwrap();
+    let o = Command::new(bin()).args(["run", "--fast"]).arg(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(out, fs::read_to_string(root.join("tests/projects/calclogic/expected.out")).unwrap());
+    for line in ["2^3^2\t=\t512", "-2^2\t=\t-4", "0.1+0.2\t=\t0.3", "1/0\tERR\t1001\tDIV0", "2*(3\tERR\t1001\tPAREN", "SQRT(-1)\tERR\t1001\tDOMAIN"] {
+        assert!(out.contains(line), "missing {:?}", line);
+    }
+}
+
+#[test]
+fn calculator_touch_session() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("calctouch");
+    copy_dir(&root.join("examples/calculator"), &d);
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "400", "--script", "input.script"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), fs::read_to_string(root.join("examples/expected/calculator.out")).unwrap());
+}
+
+#[test]
+fn calculator_keyboard_session() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("calckeys");
+    copy_dir(&root.join("examples/calculator"), &d);
+    // 12+3*4<Enter>  then  +1<Backspace>2=  then  x  (multiply)  and C
+    let keys = ["1", "2", "+", "3", "*", "4", "ENTER", "+", "1", "BACKSPACE", "2", "=", "C", "6", "X", "7", "ENTER"];
+    let script: String = keys.iter().enumerate().map(|(i, k)| format!("{} key {}\n", 2 + i * 2, k)).collect();
+    fs::write(d.join("keys.script"), script).unwrap();
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "60", "--script", "keys.script"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "12+3*4\t=\t24\n24+2\t=\t26\n6*7\t=\t42\n");
+}
+
+#[test]
+fn every_project_example_generates_an_android_app_with_its_icon() {
+    // the release workflow builds an APK for each of these
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for (name, id) in [("tapbubbles", "com.example.tapbubbles"), ("tetris", "com.example.tetris"), ("calculator", "com.example.calculator")] {
+        let d = tmpdir(&format!("apk-{}", name));
+        copy_dir(&root.join("examples").join(name), &d);
+        let o = Command::new(bin()).arg("android").current_dir(&d).output().unwrap();
+        assert!(o.status.success(), "{}: {}", name, String::from_utf8_lossy(&o.stderr));
+        let out = d.join("build/android/app");
+        assert!(fs::read_to_string(out.join("build.gradle.kts")).unwrap().contains(&format!("applicationId = \"{}\"", id)));
+        let icon = fs::read(out.join("src/main/res/mipmap-xxxhdpi/ic_launcher.png")).unwrap();
+        assert_eq!(icon, fs::read(d.join("assets/icon.png")).unwrap(), "{} must ship its own icon", name);
+        assert_eq!(&fs::read(out.join("src/main/assets/app.pbc")).unwrap()[..4], b"PBC1");
+    }
 }
