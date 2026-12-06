@@ -1,0 +1,182 @@
+OPTION STRICT
+' 電卓の式評価(再帰下降パーサ)。
+'   expr    = term   { ("+" | "-") term }
+'   term    = unary  { ("*" | "/") unary }
+'   unary   = "-" unary | "+" unary | power
+'   power   = postfix [ "^" unary ]          ( 2^3^2 = 2^9 、 -2^2 = -4 )
+'   postfix = primary { "%" }                ( 50% = 0.5 )
+'   primary = number | "(" expr ")" | PI | name "(" expr ")"
+'   name    = SQRT | SIN | COS | TAN | ATAN | ABS | FLOOR | ROUND
+' 構文エラーなどは THROW 1001 で通知する(メッセージは SYNTAX / PAREN / DIV0 / DOMAIN / RANGE)。
+VAR SRC$ = "", POS% = 0
+VAR LETTERS$ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+DEF FAIL(MSG$)
+  THROW 1001, MSG$
+END
+
+' 空白を読み飛ばして次の1文字を返す(式の終わりは "")
+DEF PEEK$()
+  GLOBAL SRC$, POS%
+  WHILE MID$(SRC$, POS%, 1) == " " : POS% += 1 : WEND
+  RETURN MID$(SRC$, POS%, 1)
+END
+
+DEF ISLETTER%(C$)
+  GLOBAL LETTERS$
+  RETURN C$ != "" AND INSTR(LETTERS$, UPPER$(C$)) >= 0
+END
+
+DEF NUM()
+  GLOBAL SRC$, POS%
+  VAR S% = POS%, C$ = MID$(SRC$, POS%, 1), T$
+  WHILE C$ != "" AND INSTR("0123456789.", C$) >= 0
+    POS% += 1
+    C$ = MID$(SRC$, POS%, 1)
+  WEND
+  IF POS% == S% THEN FAIL "SYNTAX"
+  T$ = MID$(SRC$, S%, POS% - S%)
+  IF LEN(SPLIT(T$, ".")) > 2 THEN FAIL "SYNTAX"
+  RETURN VAL(T$)
+END
+
+DEF PRIMARY()
+  GLOBAL SRC$, POS%
+  VAR C$ = PEEK$(), V, N$
+  IF C$ == "(" THEN
+    POS% += 1
+    V = EXPR()
+    IF PEEK$() != ")" THEN FAIL "PAREN"
+    POS% += 1
+    RETURN V
+  ENDIF
+  IF ISLETTER%(C$) THEN
+    N$ = ""
+    WHILE ISLETTER%(C$)
+      N$ += UPPER$(C$)
+      POS% += 1
+      C$ = MID$(SRC$, POS%, 1)
+    WEND
+    IF N$ == "PI" THEN RETURN #PI
+    IF PEEK$() != "(" THEN FAIL "SYNTAX"
+    POS% += 1
+    V = EXPR()
+    IF PEEK$() != ")" THEN FAIL "PAREN"
+    POS% += 1
+    CASE N$
+      WHEN "SQRT"
+        IF V < 0 THEN FAIL "DOMAIN"
+        RETURN SQR(V)
+      WHEN "SIN"
+        RETURN SIN(V)
+      WHEN "COS"
+        RETURN COS(V)
+      WHEN "TAN"
+        RETURN TAN(V)
+      WHEN "ATAN"
+        RETURN ATAN(V)
+      WHEN "ABS"
+        RETURN ABS(V)
+      WHEN "FLOOR"
+        RETURN FLOOR(V)
+      WHEN "ROUND"
+        RETURN ROUND(V)
+    ENDCASE
+    FAIL "SYNTAX"
+  ENDIF
+  RETURN NUM()
+END
+
+DEF POSTFIX()
+  GLOBAL POS%
+  VAR V = PRIMARY()
+  WHILE PEEK$() == "%"
+    POS% += 1
+    V = V / 100
+  WEND
+  RETURN V
+END
+
+DEF POWER()
+  GLOBAL POS%
+  VAR V = POSTFIX(), R
+  IF PEEK$() == "^" THEN
+    POS% += 1
+    R = POW(V, UNARY())
+    IF R != R THEN FAIL "DOMAIN"
+    V = R
+  ENDIF
+  RETURN V
+END
+
+DEF UNARY()
+  GLOBAL POS%
+  IF PEEK$() == "-" THEN
+    POS% += 1
+    RETURN -UNARY()
+  ENDIF
+  IF PEEK$() == "+" THEN
+    POS% += 1
+    RETURN UNARY()
+  ENDIF
+  RETURN POWER()
+END
+
+DEF TERM()
+  GLOBAL POS%
+  VAR V = UNARY(), C$, D
+  WHILE TRUE
+    C$ = PEEK$()
+    IF C$ == "*" THEN
+      POS% += 1
+      V = V * UNARY()
+    ELSEIF C$ == "/" THEN
+      POS% += 1
+      D = UNARY()
+      IF D == 0 THEN FAIL "DIV0"
+      V = V / D
+    ELSE
+      RETURN V
+    ENDIF
+  WEND
+END
+
+DEF EXPR()
+  GLOBAL POS%
+  VAR V = TERM(), C$
+  WHILE TRUE
+    C$ = PEEK$()
+    IF C$ == "+" THEN
+      POS% += 1
+      V = V + TERM()
+    ELSEIF C$ == "-" THEN
+      POS% += 1
+      V = V - TERM()
+    ELSE
+      RETURN V
+    ENDIF
+  WEND
+END
+
+' 式 S$ を評価して R に返す
+COMMON DEF EVAL(S$) OUT R
+  GLOBAL SRC$, POS%
+  SRC$ = S$
+  POS% = 0
+  R = EXPR()
+  IF PEEK$() != "" THEN FAIL "SYNTAX"
+  IF R != R OR ABS(R) > 1E300 THEN FAIL "RANGE"
+END
+
+' 数値を表示用の文字列にする(整数は小数点なし、小数は最大10桁で末尾の0を削る)
+COMMON DEF FMT$(X)
+  IF ABS(X) >= 1E15 THEN RETURN STR$(X)
+  IF X == FLOOR(X) THEN RETURN STR$(FLOOR(X))
+  VAR S$ = FORMAT$("%.10f", X)
+  WHILE RIGHT$(S$, 1) == "0"
+    S$ = LEFT$(S$, LEN(S$) - 1)
+  WEND
+  IF RIGHT$(S$, 1) == "." THEN S$ = LEFT$(S$, LEN(S$) - 1)
+  IF S$ == "-0" OR S$ == "" THEN RETURN "0"
+  RETURN S$
+END
