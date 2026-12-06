@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.4]
+
+### 変更
+- リリースに `tetris` のデバッグ APK(`tetris-<tag>-debug.apk`)も添付する。CI でも tetris の APK をビルドして検証する
+
 ## [0.2.3]
 
 ### 追加
