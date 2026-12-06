@@ -74,15 +74,18 @@ jobs:
         run: cargo install cargo-ndk --locked
       - name: Build the runtime for Android (JNI)
         run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o android-libs build --release --lib --locked
-      - name: Generate the Android project from examples/tapbubbles
-        run: cargo run --locked -q -- android examples/tapbubbles --jnilibs android-libs -o "$RUNNER_TEMP/tapbubbles-android"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build the APK
-        working-directory: ${{ runner.temp }}/tapbubbles-android
-        run: gradle --no-daemon assembleDebug
+      - name: Build the sample APKs (tapbubbles, tetris)
+        run: |
+          mkdir -p apks
+          for app in tapbubbles tetris; do
+            cargo run --locked -q -- android "examples/$app" --jnilibs android-libs -o "$RUNNER_TEMP/$app"
+            (cd "$RUNNER_TEMP/$app" && gradle --no-daemon assembleDebug)
+            cp "$RUNNER_TEMP/$app/app/build/outputs/apk/debug/app-debug.apk" "apks/$app-debug.apk"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: tapbubbles-debug-apk
-          path: ${{ runner.temp }}/tapbubbles-android/app/build/outputs/apk/debug/*.apk
+          name: sample-debug-apks
+          path: apks/*.apk
