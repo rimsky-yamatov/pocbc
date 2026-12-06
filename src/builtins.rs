@@ -725,10 +725,17 @@ impl Interp {
                         self.fb.circle(int(&a, 0, name)?, int(&a, 1, name)?, int(&a, 2, name)?, c);
                     }
                     _ => {
-                        argc(&a, 3, 4, name)?;
+                        // GPRINT x, y, text [, color [, scale]]  (scale 1〜16: each font pixel becomes scale×scale)
+                        argc(&a, 3, 5, name)?;
                         let c = col(3, cur)?;
+                        let scale = if a.len() > 4 { int(&a, 4, name)?.clamp(1, 16) } else { 1 };
                         let text = a[2].to_display();
-                        self.fb.text(int(&a, 0, name)?, int(&a, 1, name)?, &text, c);
+                        let (x, y) = (int(&a, 0, name)?, int(&a, 1, name)?);
+                        if scale == 1 {
+                            self.fb.text(x, y, &text, c);
+                        } else {
+                            self.fb.text_scaled(x, y, &text, scale, c);
+                        }
                     }
                 }
                 ok(Value::Int(0))
