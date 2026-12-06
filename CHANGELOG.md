@@ -7,6 +7,9 @@
 - `pocbc run --web [PORT]`: PC のブラウザで遊べる(canvas 描画・マウス/タッチ・キーボード・タブの表示/非表示を ON PAUSE/RESUME に対応)。標準ライブラリのみで実装
 - 名前空間付きの関数をコマンド形式(`U.SHOW 1, "A"`)で呼べる
 - tetris にキーボード操作(矢印 / WASD / Space)
+- サンプル `calculator`(四則演算・累乗・括弧・%・平方根・三角関数・π・メモリー・履歴、タッチとキーボード対応。式評価は PocketBasic で書いた再帰下降パーサ)
+- `GPRINT x, y, text, color, scale` で文字の拡大、フォントに `^ ~ | { } \\` を追加
+- リリースと CI で `tapbubbles` / `tetris` / `calculator` の APK をビルド
 
 ### 修正
 - `pocketbasic.toml` の `screen` が論理解像度の既定として使われていなかった(ホストの画面サイズが最初の VSYNC で 360x640 に戻っていた)
