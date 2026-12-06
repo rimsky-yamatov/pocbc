@@ -17,7 +17,7 @@ pocbc icon             # ランチャーアイコンの下書きを assets/icon.
 
 スマホ向けのプログラムも、PC のブラウザで遊べます: `pocbc run --web`(例: `cd examples/tetris && pocbc run --web`)。
 
-![TapBubbles](docs/tapbubbles.png) ![Tetris](docs/tetris.png)
+![TapBubbles](docs/tapbubbles.png) ![Tetris](docs/tetris.png) ![Calculator](docs/calculator.png)
 
 ## run のオプション
 
