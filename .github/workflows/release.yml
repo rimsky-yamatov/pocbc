@@ -56,8 +56,8 @@ jobs:
           mkdir "$name"
           bin=pocbc; [ "${{ matrix.os }}" = "windows-latest" ] && bin=pocbc.exe
           cp "target/${{ matrix.target }}/release/$bin" "$name/"
-          cp README.md LICENSE CHANGELOG.md "$name/"
-          cp -r examples "$name/examples"
+          cp README.md README.en.md LICENSE CHANGELOG.md "$name/"
+          cp -r examples docs "$name/"
           if [ "${{ matrix.archive }}" = "zip" ]; then
             7z a "$name.zip" "$name" > /dev/null
             echo "ASSET=$name.zip" >> "$GITHUB_ENV"
