@@ -14,6 +14,7 @@ pub mod parser;
 pub mod project;
 pub mod script;
 pub mod strict;
+pub mod ui;
 pub mod value;
 pub mod web;
 
