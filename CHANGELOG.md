@@ -1,11 +1,19 @@
 # Changelog
 
-## [0.3.0]
+## [0.3.1]
 
 ### 追加
 - UI 部品: `UIBUTTON` / `UITEXT` / `UIINPUT` / `UIPRESSED` / `UISUBMIT` / `UIVALUE$` / `UISET` / `UIENABLE` / `UIFOCUS` / `UICLR` / `DIALOG` / `UIDIALOG`。ランタイムが描画と入力を処理するので、CLI・ブラウザ・Android で同じに動く。Android は入力ボックスでソフトキーボードを出す。サンプル `uidemo`
 - ドキュメント: 外部向けの README(日本語 / English)、言語ガイド `docs/language.md`、UI リファレンス `docs/ui.md`、`CONTRIBUTING.md`。コード例とリンクはテストで検証する
 - `KEYBOARD()` は 1 文字の英字を大文字で返す(入力ボックスには打った文字がそのまま入る)
+- リリースと CI の APK ビルドに `uidemo` を追加。リリースのアーカイブに英語版 README と `docs/` を含める
+
+### 変更
+- `DIALOG` は Android の Toast ではなく、ランタイムが描くダイアログになった(どのホストでも同じ表示)
+
+## [0.3.0]
+
+### 追加
 - アプリアイコン: `pocketbasic.toml` の `icon`(正方形の PNG)で指定。未指定ならアプリ名から自動生成。`pocbc icon` で下書きを作成。Android の mipmap として生成される
 - `pocbc run --web [PORT]`: PC のブラウザで遊べる(canvas 描画・マウス/タッチ・キーボード・タブの表示/非表示を ON PAUSE/RESUME に対応)。標準ライブラリのみで実装
 - 名前空間付きの関数をコマンド形式(`U.SHOW 1, "A"`)で呼べる
