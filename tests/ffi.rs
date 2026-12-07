@@ -128,8 +128,9 @@ fn errors_stop_and_commands() {
     let mut buf = vec![0u8; 256];
     let n = unsafe { pocbc_poll_command(app.h, buf.as_mut_ptr(), buf.len()) };
     assert_eq!(&buf[..n], b"BEEP\t3");
+    // DIALOG is drawn by the runtime's UI layer now, so the host gets no command for it
     let n = unsafe { pocbc_poll_command(app.h, buf.as_mut_ptr(), buf.len()) };
-    assert_eq!(&buf[..n], b"DIALOG\tHI");
+    assert_eq!(n, 0);
     pocbc_stop(app.h);
     assert_eq!(pocbc_status(app.h), STATUS_STOPPED);
 }
