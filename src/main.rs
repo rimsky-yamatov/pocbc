@@ -148,7 +148,7 @@ fn cmd_run(args: &[String]) {
             };
             let r = it.run();
             if let Some(p) = &shot {
-                let data = if p.extension().map(|e| e == "ppm").unwrap_or(false) { it.fb.to_ppm() } else { it.fb.to_png() };
+                let data = if p.extension().map(|e| e == "ppm").unwrap_or(false) { it.composed_frame().to_ppm() } else { it.composed_frame().to_png() };
                 if let Err(e) = fs::write(p, data) {
                     eprintln!("{}: {}", p.display(), e);
                 }

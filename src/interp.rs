@@ -112,6 +112,8 @@ pub struct Touch {
 #[derive(Default)]
 pub struct Input {
     pub touch: [Touch; 10],
+    /// last reported position per touch slot (also for touches owned by the UI)
+    pub last: [(f64, f64); 10],
     pub key: String,
     pub accel: (f64, f64, f64),
 }
@@ -150,6 +152,7 @@ pub struct Interp {
     pub cycle_warned: bool,
     pub input: Input,
     pub host: Option<Box<dyn crate::host::Host>>,
+    pub ui: crate::ui::Ui,
     pub fb: crate::gfx::Framebuffer,
     pub script: Vec<(u64, crate::script::Cmd)>,
     pub script_pos: usize,
@@ -369,6 +372,7 @@ impl Interp {
             cycle_warned: false,
             input: Input::default(),
             host: None,
+            ui: crate::ui::Ui::default(),
             fb: crate::gfx::Framebuffer::new(sw, sh),
             script: Vec::new(),
             script_pos: 0,
@@ -1316,26 +1320,13 @@ impl Interp {
             let cmd = self.script[self.script_pos].1.clone();
             self.script_pos += 1;
             match cmd {
-                Cmd::Down(i, x, y) => {
-                    let t = &mut self.input.touch[i];
-                    t.active = true;
-                    t.down = true;
-                    t.x = x;
-                    t.y = y;
-                }
-                Cmd::Move(i, x, y) => {
-                    let t = &mut self.input.touch[i];
-                    t.x = x;
-                    t.y = y;
-                }
+                Cmd::Down(i, x, y) => self.route_touch(crate::host::TouchKind::Down, i, x, y),
+                Cmd::Move(i, x, y) => self.route_touch(crate::host::TouchKind::Move, i, x, y),
                 Cmd::Up(i) => {
-                    let t = &mut self.input.touch[i];
-                    if t.active {
-                        t.active = false;
-                        t.up = true;
-                    }
+                    let (x, y) = self.input.last[i];
+                    self.route_touch(crate::host::TouchKind::Up, i, x, y)
                 }
-                Cmd::Key(k) => self.input.key = k,
+                Cmd::Key(k) => self.route_key(k),
                 Cmd::Accel(x, y, z) => self.input.accel = (x, y, z),
                 Cmd::Pause => self.fire_event("PAUSE")?,
                 Cmd::Resume => self.fire_event("RESUME")?,
@@ -1345,37 +1336,74 @@ impl Interp {
         Ok(())
     }
 
+    /// Send a touch to the UI first; what the UI does not take reaches the program's TOUCH.
+    pub fn route_touch(&mut self, kind: crate::host::TouchKind, id: usize, x: f64, y: f64) {
+        use crate::host::TouchKind;
+        let (w, h) = (self.fb.w, self.fb.h);
+        if id < 10 {
+            self.input.last[id] = (x, y);
+        }
+        let consumed = self.ui.touch(&kind, id, x, y, w, h);
+        self.flush_ui_requests();
+        if consumed || id >= 10 {
+            return;
+        }
+        let t = &mut self.input.touch[id];
+        match kind {
+            TouchKind::Down => {
+                t.active = true;
+                t.down = true;
+                t.x = x;
+                t.y = y;
+            }
+            TouchKind::Move => {
+                t.x = x;
+                t.y = y;
+            }
+            TouchKind::Up => {
+                if t.active {
+                    t.active = false;
+                    t.up = true;
+                }
+            }
+        }
+    }
+
+    /// Keyboard text: the focused input box (or an open dialog) takes it, otherwise KEYBOARD() returns it.
+    pub fn route_key(&mut self, k: String) {
+        if !self.ui.key(&k) {
+            self.input.key = k;
+        }
+        self.flush_ui_requests();
+    }
+
+    /// Tell the host to show / hide its on-screen keyboard after a focus change.
+    pub fn flush_ui_requests(&mut self) {
+        if let Some(show) = self.ui.keyboard_request.take() {
+            if let Some(h) = self.host.as_mut() {
+                h.command("UIFOCUS", &[if show { "1".to_string() } else { "0".to_string() }]);
+            }
+        }
+    }
+
+    /// The program's frame with the UI drawn on top (what the player sees).
+    pub fn composed_frame(&self) -> crate::gfx::Framebuffer {
+        let mut f = crate::gfx::Framebuffer { w: self.fb.w, h: self.fb.h, px: self.fb.px.clone(), color: self.fb.color };
+        self.ui.draw(&mut f);
+        f
+    }
+
     /// Apply input delivered by a host (see host.rs).
     pub fn apply_host_events(&mut self, evs: Vec<crate::host::HostEvent>) -> R<()> {
-        use crate::host::{HostEvent as H, TouchKind};
+        use crate::host::HostEvent as H;
         for ev in evs {
             match ev {
-                H::Touch { kind, id, x, y } if id < 10 => {
-                    let t = &mut self.input.touch[id];
-                    match kind {
-                        TouchKind::Down => {
-                            t.active = true;
-                            t.down = true;
-                            t.x = x;
-                            t.y = y;
-                        }
-                        TouchKind::Move => {
-                            t.x = x;
-                            t.y = y;
-                        }
-                        TouchKind::Up => {
-                            if t.active {
-                                t.active = false;
-                                t.up = true;
-                            }
-                        }
-                    }
-                }
+                H::Touch { kind, id, x, y } if id < 10 => self.route_touch(kind, id, x, y),
                 H::Touch { .. } => {}
                 H::Pause => self.fire_event("PAUSE")?,
                 H::Resume => self.fire_event("RESUME")?,
                 H::Back => self.fire_event("BACK")?,
-                H::Key(k) => self.input.key = k,
+                H::Key(k) => self.route_key(k),
                 H::Accel(x, y, z) => self.input.accel = (x, y, z),
                 H::Stop => return Err(Box::new(RtErr { code: 0, msg: "stop".into(), line: 0, halt: true, fatal: false })),
             }

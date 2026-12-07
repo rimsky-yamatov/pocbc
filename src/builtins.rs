@@ -458,9 +458,11 @@ impl Interp {
                     t.down = false;
                     t.up = false;
                 }
+                self.ui.new_frame();
+                self.ui.blink += n;
                 self.apply_script()?;
                 if let Some(mut h) = self.host.take() {
-                    let evs = h.present(&self.fb, n);
+                    let evs = if self.ui.is_empty() { h.present(&self.fb, n) } else { h.present(&self.composed_frame(), n) };
                     self.host = Some(h);
                     self.apply_host_events(evs)?;
                 }
@@ -668,9 +670,84 @@ impl Interp {
             "TOUCHCOUNT" => ok(Value::Int(self.input.touch.iter().filter(|t| t.active).count() as i64)),
             "BUTTON" => ok(Value::Int(0)),
             "KEYBOARD" => {
+                // single letters come back upper case so programs need not care about Shift / Caps Lock
                 let k = std::mem::take(&mut self.input.key);
+                let k = if k.chars().count() == 1 && k.is_ascii() { k.to_ascii_uppercase() } else { k };
                 ok(Value::str(&k))
             }
+            // ---- UI widgets (see ui.rs) ----
+            "UIBUTTON" => {
+                argc(&a, 6, 6, name)?;
+                let r = self.ui.button(int(&a, 0, name)?, int(&a, 1, name)?, int(&a, 2, name)?, int(&a, 3, name)?, int(&a, 4, name)?, &a[5].to_display());
+                r.or_else(|e| rt(E_MEMORY, e))?;
+                ok(Value::Int(0))
+            }
+            "UITEXT" => {
+                argc(&a, 4, 6, name)?;
+                let color = if a.len() > 4 { int(&a, 4, name)? as u32 } else { 0xFFFF_FFFF };
+                let scale = if a.len() > 5 { int(&a, 5, name)? } else { 1 };
+                let r = self.ui.label(int(&a, 0, name)?, int(&a, 1, name)?, int(&a, 2, name)?, &a[3].to_display(), color, scale);
+                r.or_else(|e| rt(E_MEMORY, e))?;
+                ok(Value::Int(0))
+            }
+            "UIINPUT" => {
+                argc(&a, 5, 6, name)?;
+                let initial = if a.len() > 5 { a[5].to_display() } else { String::new() };
+                let r = self.ui.input(int(&a, 0, name)?, int(&a, 1, name)?, int(&a, 2, name)?, int(&a, 3, name)?, int(&a, 4, name)?, &initial);
+                r.or_else(|e| rt(E_MEMORY, e))?;
+                ok(Value::Int(0))
+            }
+            "UIPRESSED" => { argc(&a, 1, 1, name)?; ok(Value::bool(self.ui.pressed(int(&a, 0, name)?))) }
+            "UISUBMIT" => { argc(&a, 1, 1, name)?; ok(Value::bool(self.ui.submitted(int(&a, 0, name)?))) }
+            "UIVALUE$" => {
+                argc(&a, 1, 1, name)?;
+                let id = int(&a, 0, name)?;
+                match self.ui.text_of(id) {
+                    Some(t) => ok(Value::str(&t)),
+                    None => rt(E_ARG, format!("UI 部品 {} がありません", id)),
+                }
+            }
+            "UISET" => {
+                argc(&a, 2, 2, name)?;
+                let id = int(&a, 0, name)?;
+                if !self.ui.set_text(id, &a[1].to_display()) {
+                    return rt(E_ARG, format!("UI 部品 {} がありません", id));
+                }
+                ok(Value::Int(0))
+            }
+            "UIENABLE" => {
+                argc(&a, 2, 2, name)?;
+                let id = int(&a, 0, name)?;
+                if !self.ui.set_enabled(id, truthy(&a[1])?) {
+                    return rt(E_ARG, format!("UI 部品 {} がありません", id));
+                }
+                ok(Value::Int(0))
+            }
+            "UIFOCUS" => {
+                argc(&a, 1, 1, name)?;
+                let id = int(&a, 0, name)?;
+                if self.ui.widgets.iter().any(|w| w.id == id && w.kind == crate::ui::Kind::Input) {
+                    self.ui.set_focus(Some(id));
+                } else {
+                    return rt(E_ARG, format!("入力ボックス {} がありません", id));
+                }
+                self.flush_ui_requests();
+                ok(Value::Int(0))
+            }
+            "UICLR" => {
+                argc(&a, 0, 1, name)?;
+                let id = if a.is_empty() { None } else { Some(int(&a, 0, name)?) };
+                self.ui.clear(id);
+                self.flush_ui_requests();
+                ok(Value::Int(0))
+            }
+            "DIALOG" => {
+                argc(&a, 1, 1, name)?;
+                self.ui.show_dialog(&a[0].to_display());
+                self.flush_ui_requests();
+                ok(Value::Int(0))
+            }
+            "UIDIALOG" => ok(Value::bool(self.ui.dialog_open())),
             "ACCEL" | "GYRO" => {
                 let (x, y, z) = if name == "ACCEL" { self.input.accel } else { (0.0, 0.0, 0.0) };
                 ok(Value::array(vec![Value::Real(x), Value::Real(y), Value::Real(z)]))
@@ -684,10 +761,6 @@ impl Interp {
                 let (al, o) = if a.len() == 4 { (int(&a, 0, name)?, 1) } else { (255, 0) };
                 let c = |i: usize| -> R<i64> { Ok(int(&a, i + o, name)?.clamp(0, 255)) };
                 ok(Value::Int((al.clamp(0, 255) << 24) | (c(0)? << 16) | (c(1)? << 8) | c(2)?))
-            }
-            "UIINPUT" => {
-                self.gfx(name, &a);
-                ok(Value::str(""))
             }
             // ---- drawing / sprites / sound / UI: no-ops on the CLI host ----
             "GCLS" | "GCOLOR" | "GPSET" | "GLINE" | "GBOX" | "GFILL" | "GCIRCLE" | "GPRINT" => {
@@ -740,9 +813,9 @@ impl Interp {
                 }
                 ok(Value::Int(0))
             }
-            "SPSET" | "SPOFS" | "SPCHR" | "SPSCALE" | "SPROT" | "SPCLR" | "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG" => {
+            "SPSET" | "SPOFS" | "SPCHR" | "SPSCALE" | "SPROT" | "SPCLR" | "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" => {
                 self.gfx(name, &a);
-                if matches!(name, "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME" | "UIBUTTON" | "UITEXT" | "DIALOG") {
+                if matches!(name, "BEEP" | "SEPLAY" | "BGMPLAY" | "BGMSTOP" | "VOLUME") {
                     self.host_command(name, &a);
                 }
                 ok(Value::Int(0))
