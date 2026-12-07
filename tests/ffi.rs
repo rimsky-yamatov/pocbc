@@ -145,3 +145,32 @@ fn bad_image_reports_error() {
     assert_eq!(pocbc_status(app.h), STATUS_ERROR);
     assert!(app.error().contains("PBC1"));
 }
+
+#[test]
+fn tapping_an_input_box_asks_the_host_for_the_keyboard() {
+    let app = App::start("DEF MAIN\n UIINPUT 1, 10, 10, 200, 30\n WHILE TRUE\n IF UISUBMIT(1) THEN PRINT \"GOT\", UIVALUE$(1)\n VSYNC 1\n WEND\nEND\n", 360, 640);
+    app.wait("first frame", |a| pocbc_frame_gen(a.h) > 0);
+    pocbc_touch(app.h, 0, 0, 50.0, 20.0);
+    pocbc_touch(app.h, 2, 0, 50.0, 20.0);
+    let mut buf = vec![0u8; 256];
+    let mut cmd = Vec::new();
+    app.wait("UIFOCUS", |a| {
+        let n = unsafe { pocbc_poll_command(a.h, buf.as_mut_ptr(), buf.len()) };
+        cmd = buf[..n].to_vec();
+        n > 0
+    });
+    assert_eq!(cmd, b"UIFOCUS\t1");
+    for k in ["hi", "BACKSPACE", "!", "ENTER"] {
+        unsafe { pocbc_key(app.h, k.as_ptr(), k.len()) };
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    let mut log = String::new();
+    app.wait("submit", |a| {
+        log.push_str(&a.log());
+        log.contains("GOT")
+    });
+    assert_eq!(log, "GOT\th!\n");
+    // Enter drops the focus, so the host is told to hide the keyboard
+    let n = unsafe { pocbc_poll_command(app.h, buf.as_mut_ptr(), buf.len()) };
+    assert_eq!(&buf[..n], b"UIFOCUS\t0");
+}

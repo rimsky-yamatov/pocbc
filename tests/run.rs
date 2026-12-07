@@ -230,7 +230,7 @@ fn examples_match_expected_output() {
     for e in fs::read_dir(ex.join("expected")).unwrap() {
         let p = e.unwrap().path();
         let name = p.file_stem().unwrap().to_string_lossy().to_string();
-        if name == "tapbubbles" || name == "calculator" {
+        if name == "tapbubbles" || name == "calculator" || name == "uidemo" {
             continue; // project examples with their own tests
         }
         let src = fs::read_to_string(ex.join(format!("{}.pbas", name))).unwrap();
@@ -567,7 +567,7 @@ fn calculator_keyboard_session() {
 fn every_project_example_generates_an_android_app_with_its_icon() {
     // the release workflow builds an APK for each of these
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (name, id) in [("tapbubbles", "com.example.tapbubbles"), ("tetris", "com.example.tetris"), ("calculator", "com.example.calculator")] {
+    for (name, id) in [("tapbubbles", "com.example.tapbubbles"), ("tetris", "com.example.tetris"), ("calculator", "com.example.calculator"), ("uidemo", "com.example.uidemo")] {
         let d = tmpdir(&format!("apk-{}", name));
         copy_dir(&root.join("examples").join(name), &d);
         let o = Command::new(bin()).arg("android").current_dir(&d).output().unwrap();
@@ -578,4 +578,17 @@ fn every_project_example_generates_an_android_app_with_its_icon() {
         assert_eq!(icon, fs::read(d.join("assets/icon.png")).unwrap(), "{} must ship its own icon", name);
         assert_eq!(&fs::read(out.join("src/main/assets/app.pbc")).unwrap()[..4], b"PBC1");
     }
+}
+
+#[test]
+fn uidemo_session() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let d = tmpdir("uidemo");
+    copy_dir(&root.join("examples/uidemo"), &d);
+    let o = Command::new(bin()).args(["run", "--fast", "--frames", "60", "--script", "input.script"]).current_dir(&d).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(out, fs::read_to_string(root.join("examples/expected/uidemo.out")).unwrap());
+    // the taps on widgets never reach TOUCH; only the background tap does
+    assert_eq!(out.matches("TAP\t").count(), 1);
 }
