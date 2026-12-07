@@ -6,12 +6,18 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.text.InputType
 import android.util.Log
 import android.view.Choreographer
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowInsets
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -40,6 +46,7 @@ class PocketBasicView(context: Context, private val handle: Long, private val so
     init {
         holder.addCallback(this)
         isFocusable = true
+        isFocusableInTouchMode = true
     }
 
     fun startLoop() {
@@ -141,8 +148,89 @@ class PocketBasicView(context: Context, private val handle: Long, private val so
         while (true) {
             val s = readText { NativeBridge.pollCommand(handle, it) }
             if (s.isEmpty()) break
-            sound.handle(s)
+            if (s.startsWith("UIFOCUS\t")) {
+                setKeyboard(s.endsWith("\t1")) // an input box gained / lost focus
+            } else {
+                sound.handle(s)
+            }
         }
+    }
+
+    // ---- keyboard (UIINPUT boxes, KEYBOARD()) ----
+    private fun setKeyboard(show: Boolean) {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        if (show) {
+            requestFocus()
+            imm.showSoftInput(this, 0)
+        } else {
+            imm.hideSoftInputFromWindow(windowToken, 0)
+        }
+    }
+
+    /** Sends text (or a key name such as BACKSPACE / ENTER) to the program. */
+    private fun sendKey(text: String) {
+        if (text.isEmpty()) return
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val buf = ByteBuffer.allocateDirect(bytes.size)
+        buf.put(bytes)
+        buf.rewind()
+        NativeBridge.key(handle, buf, bytes.size)
+    }
+
+    override fun onCheckIsTextEditor(): Boolean = true
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
+        // visible-password variation = no composition / suggestions, so every character arrives as it is typed
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+        return object : BaseInputConnection(this, false) {
+            override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
+                sendKey(text.toString())
+                return true
+            }
+
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                repeat(maxOf(1, beforeLength)) { sendKey("BACKSPACE") }
+                return true
+            }
+
+            override fun performEditorAction(actionCode: Int): Boolean {
+                sendKey("ENTER")
+                return true
+            }
+
+            override fun sendKeyEvent(event: KeyEvent): Boolean {
+                if (event.action == KeyEvent.ACTION_DOWN) onKeyDown(event.keyCode, event)
+                return true
+            }
+        }
+    }
+
+    // hardware keyboards (and the IME's special keys)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val name = when (keyCode) {
+            KeyEvent.KEYCODE_DEL -> "BACKSPACE"
+            KeyEvent.KEYCODE_FORWARD_DEL -> "DELETE"
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "ENTER"
+            KeyEvent.KEYCODE_SPACE -> "SPACE"
+            KeyEvent.KEYCODE_DPAD_LEFT -> "LEFT"
+            KeyEvent.KEYCODE_DPAD_RIGHT -> "RIGHT"
+            KeyEvent.KEYCODE_DPAD_UP -> "UP"
+            KeyEvent.KEYCODE_DPAD_DOWN -> "DOWN"
+            KeyEvent.KEYCODE_TAB -> "TAB"
+            else -> null
+        }
+        if (name != null) {
+            sendKey(name)
+            return true
+        }
+        if (keyCode == KeyEvent.KEYCODE_BACK) return super.onKeyDown(keyCode, event) // handled by the Activity
+        val ch = event.unicodeChar
+        if (ch > 0x1F) {
+            sendKey(String(Character.toChars(ch)))
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     // ---- input ----

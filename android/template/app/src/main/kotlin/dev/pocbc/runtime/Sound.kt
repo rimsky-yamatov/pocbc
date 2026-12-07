@@ -5,10 +5,9 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.util.Log
-import android.widget.Toast
 
 /**
- * Sound and simple UI commands raised by the program (BEEP / SEPLAY / BGMPLAY / BGMSTOP / VOLUME / DIALOG).
+ * Sound and simple UI commands raised by the program (BEEP / SEPLAY / BGMPLAY / BGMSTOP / VOLUME).
  * File names passed to SEPLAY / BGMPLAY are looked up in the app's assets.
  */
 class Sound(private val context: Context) {
@@ -32,7 +31,6 @@ class Sound(private val context: Context) {
                     volume = (v / 100f).coerceIn(0f, 1f)
                     bgm?.setVolume(volume, volume)
                 }
-                "DIALOG" -> Toast.makeText(context, args.joinToString(" "), Toast.LENGTH_LONG).show()
                 else -> Log.i(TAG, "unsupported host command: $line")
             }
         } catch (e: Exception) {
