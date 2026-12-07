@@ -48,7 +48,7 @@ c.addEventListener('contextmenu', e => e.preventDefault());
 const names = { ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', ArrowUp: 'UP', ArrowDown: 'DOWN', ' ': 'SPACE', Enter: 'ENTER', Backspace: 'BACKSPACE', Delete: 'DELETE' };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { fire('/event', { c: 2 }); e.preventDefault(); return; }
-  const n = names[e.key] || (e.key.length === 1 ? e.key.toUpperCase() : null);
+  const n = names[e.key] || (e.key.length === 1 ? e.key : null);
   if (n) { fire('/key', { s: n }); e.preventDefault(); }
 });
 // ON PAUSE / ON RESUME when the tab is hidden / shown
