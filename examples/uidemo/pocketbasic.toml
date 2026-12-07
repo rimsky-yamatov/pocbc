@@ -1,0 +1,8 @@
+[app]
+name = "UI Demo"
+id = "com.example.uidemo"
+version = "0.1.0"
+orientation = "portrait"
+screen = [360, 640]
+entry = "src/main.pbas"
+icon = "assets/icon.png"

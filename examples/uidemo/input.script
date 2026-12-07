@@ -1,0 +1,28 @@
+' 入力ボックスをタップして名前を打ち、Enter で挨拶 → カウンター → ダイアログ → 背景タップ
+'   pocbc run --fast --frames 60 --script input.script
+2 down 0 100 128
+3 up 0
+4 key Ann
+5 key SPACE
+6 key Lee
+7 key ENTER
+10 down 0 50 188
+11 up 0
+14 down 0 50 356
+15 up 0
+17 down 0 50 356
+18 up 0
+20 down 0 160 356
+21 up 0
+24 down 0 280 356
+25 up 0
+28 down 0 100 454
+29 up 0
+32 down 0 180 100
+33 up 0
+36 down 0 180 380
+37 up 0
+40 down 0 200 580
+41 up 0
+44 down 0 260 188
+45 up 0
