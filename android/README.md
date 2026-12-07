@@ -15,7 +15,8 @@ PocketBasic のコア(Rust)を JNI 経由で呼ぶ Kotlin アプリのテンプ�
 - タッチは論理座標へ変換して渡します(最大10点、レターボックスで縦横比を維持)。
 - `ON PAUSE` / `ON RESUME` は Activity の `onPause` / `onResume` で、`ON BACK` は戻る操作で呼ばれます。`ON BACK` が 0 を返す(または未登録)とアプリは終了します。
 - `SAFEAREA` はウィンドウインセットを論理座標に換算して返します。`PRINT` の出力は Logcat(タグ `PocketBasic`)へ出ます。
-- `BEEP` / `SEPLAY` / `BGMPLAY` / `BGMSTOP` / `VOLUME` / `DIALOG` は `Sound.kt` が処理します。音声ファイルは `assets/` から読みます。
+- `BEEP` / `SEPLAY` / `BGMPLAY` / `BGMSTOP` / `VOLUME` は `Sound.kt` が処理します。音声ファイルは `assets/` から読みます。
+- UI 部品(ボタン・入力ボックス・`DIALOG`)はコアが描画します。入力ボックスにフォーカスが入ると `UIFOCUS` がホストに届き、`PocketBasicView` がソフトキーボードを出して、打った文字をコアへ渡します(ハードウェアキーボードも可)。キーボードは画面を縮めない設定(`adjustNothing`)なので、入力ボックスは画面の上半分に置いてください。
 - `PREF` / `SAVE` / `LOAD$` はアプリ専用領域(`filesDir/pocbc`)に保存されます。
 
 ## アプリアイコン
