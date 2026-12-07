@@ -163,14 +163,32 @@ impl Ui {
     }
 
     pub fn show_dialog(&mut self, message: &str) {
-        let mut lines = Vec::new();
-        for l in message.split('\n') {
-            let chars: Vec<char> = l.chars().collect();
-            if chars.is_empty() {
-                lines.push(String::new());
+        // word-wrap at 22 characters (the dialog text is drawn 2x); over-long words are split
+        let mut lines: Vec<String> = Vec::new();
+        for para in message.split('\n') {
+            let mut cur = String::new();
+            let mut empty = true;
+            for word in para.split(' ') {
+                let mut word: Vec<char> = word.chars().collect();
+                while word.len() > 22 {
+                    if !cur.is_empty() {
+                        lines.push(std::mem::take(&mut cur));
+                    }
+                    lines.push(word.drain(..22).collect());
+                }
+                let w: String = word.into_iter().collect();
+                let sep = if cur.is_empty() { 0 } else { 1 };
+                if cur.chars().count() + sep + w.chars().count() > 22 {
+                    lines.push(std::mem::take(&mut cur));
+                }
+                if !cur.is_empty() {
+                    cur.push(' ');
+                }
+                cur.push_str(&w);
+                empty = false;
             }
-            for c in chars.chunks(22) {
-                lines.push(c.iter().collect());
+            if !cur.is_empty() || empty {
+                lines.push(cur);
             }
         }
         lines.truncate(12);
