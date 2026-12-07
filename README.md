@@ -1,84 +1,161 @@
-# pocbc — PocketBasic 処理系
+# pocbc — PocketBasic
+
+**スマホ向けのゲーム・ツールを、BASIC 風の言語で手軽に作れる処理系です。**
+大文字キーワードのプチコン風構文で書いて、PC のターミナルやブラウザで動かし、Android アプリ(APK)にして配れます。
+
+[English](README.en.md) · [言語ガイド](docs/language.md) · [UI 部品](docs/ui.md) · [Android](android/README.md) · [サンプル](examples/README.md)
 
 [![CI](https://github.com/rimsky-yamatov/pocbc/actions/workflows/ci.yml/badge.svg)](https://github.com/rimsky-yamatov/pocbc/actions/workflows/ci.yml)
 
-PocketBasic 言語仕様書 v0.2 の実装です(Rust、外部クレート依存なし)。
+<p>
+<img src="docs/calculator.png" width="150"> <img src="docs/tetris.png" width="150"> <img src="docs/tapbubbles.png" width="150"> <img src="docs/uidemo.png" width="150">
+</p>
+
+## 特徴
+
+- **読みやすい BASIC**: `IF … THEN … ENDIF`、`FOR … NEXT`、`DEF … END`。型は名前の末尾(`%` 整数 / `$` 文字列 / なし 実数)で決まります。
+- **ほどよく現代的**: 配列・辞書・構造体、関数(複数戻り値・参照渡し・既定値・再帰)、`TRY / CATCH`、モジュール(`USE`)。
+- **スマホ向けの標準機能**: タッチ入力、描画、ボタン・入力ボックスなどの UI 部品、ライフサイクルイベント、設定の保存。
+- **すぐ動かせる**: `pocbc run`(ターミナル)、`pocbc run --web`(ブラウザ。マウス・タッチ・キーボード対応)。
+- **Android アプリにできる**: `pocbc android` で Gradle プロジェクトを生成。アイコンも設定できます。
+- **単体で動く**: Rust 製の 1 つの実行ファイル。外部ライブラリなし。
+
+## インストール
+
+[Releases](https://github.com/rimsky-yamatov/pocbc/releases) から、お使いの OS 用のアーカイブをダウンロードして展開し、`pocbc`(Windows は `pocbc.exe`)を PATH の通った場所に置いてください。
+Linux(x86_64 / aarch64)、macOS(Intel / Apple Silicon)、Windows(x86_64)に対応しています。
+
+ソースから入れる場合(Rust 1.75 以上):
 
 ```
-pocbc new myapp        # プロジェクト作成
-cd myapp
-pocbc run              # PC上で実行
-pocbc build            # build/<名前>.pbc を生成
-pocbc dump build/myapp.pbc   # .pbc の中身を表示
-pocbc pack             # build/<名前>.zip を書き出し
-pocbc android          # Android の Gradle プロジェクトを生成(APK は gradle で)
-pocbc icon             # ランチャーアイコンの下書きを assets/icon.png に生成
+git clone https://github.com/rimsky-yamatov/pocbc && cd pocbc
+cargo install --path .
 ```
 
-スマホ向けのプログラムも、PC のブラウザで遊べます: `pocbc run --web`(例: `cd examples/tetris && pocbc run --web`)。
+## 5 分で始める
 
-![TapBubbles](docs/tapbubbles.png) ![Tetris](docs/tetris.png) ![Calculator](docs/calculator.png)
+```
+pocbc new hello
+cd hello
+pocbc run          # ターミナルで実行
+pocbc run --web    # ブラウザで実行(http://127.0.0.1:8080/)
+```
 
-## run のオプション
+`hello/src/main.pbas` を編集して、もう一度 `pocbc run` するだけです。最初のプログラム:
 
-| オプション | 内容 |
+```basic
+DEF MAIN
+  VAR NAME$ = "WORLD"
+  PRINT "HELLO, " + NAME$ + "!"
+
+  UIBUTTON 1, 80, 200, 200, 60, "TAP ME"      ' 画面にボタンを置く
+  VAR N% = 0
+  WHILE TRUE                                   ' 1 フレームごとのループ
+    GCLS RGB(20, 20, 40)
+    IF UIPRESSED(1) THEN N% += 1 : PRINT "TAPPED", N%
+    GPRINT 90, 120, "TAPS: " + STR$(N%), #WHITE, 3
+    VSYNC 1                                    ' 次のフレームまで待つ
+  WEND
+END
+```
+
+言語の全体は [言語ガイド](docs/language.md) に、ボタンや入力ボックスは [UI 部品](docs/ui.md) にまとめてあります。
+
+## 言語のさわり
+
+```basic
+STRUCT ENEMY                          ' 構造体(代入でコピーされる値型)
+  X, Y
+  HP%
+  NAME$
+ENDSTRUCT
+
+DEF HIT(REF E AS ENEMY, DMG% = 1)     ' REF = 参照渡し、DMG% は既定値つき
+  E.HP% = E.HP% - DMG%
+END
+
+DEF MAIN
+  VAR E AS ENEMY
+  E = ENEMY(10, 20, 5, "SLIME")
+  HIT E, 3
+
+  DIM SCORE%{}                        ' 辞書(キーは文字列、挿入順を保持)
+  SCORE%{"ALICE"} = 10
+  FOR K$ IN SCORE%
+    PRINT K$, SCORE%{K$}
+  NEXT
+
+  TRY                                 ' エラー処理
+    PRINT 1 / 0
+  CATCH MSG$, CODE%
+    PRINT "ERROR", CODE%
+  ENDTRY
+END
+```
+
+## スマホアプリ(Android)にする
+
+```
+pocbc icon                              # アイコンの下書き assets/icon.png を作る(任意)
+pocbc android --jnilibs <ライブラリ> -o build/android
+cd build/android && gradle assembleDebug
+```
+
+`<ライブラリ>` には、Release の `pocbc-<バージョン>-android-jniLibs.zip` を展開したディレクトリを指定します。
+JDK 17・Android SDK・Gradle 8.x が必要です。詳しくは [android/README.md](android/README.md) を見てください。
+アイコンは `pocketbasic.toml` の `icon = "assets/icon.png"` で指定します(未指定ならアプリ名から自動生成されます)。
+
+## コマンド
+
+| コマンド | 内容 |
 |---|---|
-| `--frames N` | VSYNC を N 回通ったら正常終了 |
-| `--fast` | VSYNC / WAIT で待たない |
-| `--web [PORT]` | ブラウザで遊ぶ(`http://127.0.0.1:PORT/`、既定 8080)。マウス/タッチ/キーボード対応 |
-| `--script FILE` | タッチ・ON PAUSE/RESUME/BACK などの入力を再現([形式](src/script.rs)) |
-| `--screenshot F` | 終了時の画面を PNG(`.ppm` なら PPM)で保存 |
-| `--gfx-log` | 描画・音・UI 命令を標準エラーに出力 |
-| `--warn-cycles` | 配列・辞書の循環参照を警告 |
-| `--no-watchdog` | 5 秒の強制停止を無効化 |
+| `pocbc new <名前>` | プロジェクトを作成 |
+| `pocbc run [パス]` | 実行(プロジェクト / `.pbas` / `.pbc`) |
+| `pocbc run --web [PORT]` | ブラウザで遊ぶ(既定 8080) |
+| `pocbc build` | `build/<名前>.pbc` を生成 |
+| `pocbc pack` | プロジェクトを ZIP で書き出す |
+| `pocbc android` | Android の Gradle プロジェクトを生成 |
+| `pocbc icon` | アイコンの下書きを生成 |
+| `pocbc dump <x.pbc>` | `.pbc` の中身を表示 |
 
-## 実装範囲
+`run` のオプション: `--frames N`(N フレームで終了)、`--fast`(待たずに実行)、`--script FILE`(タッチなどの入力を再現)、
+`--screenshot FILE`(終了時の画面を PNG で保存)、`--warn-cycles`(配列・辞書の循環参照を警告)、`--gfx-log`、`--no-watchdog`。
 
-実装済み(仕様書の章):
+プロジェクトの設定は `pocketbasic.toml` に書きます:
 
-- 3〜10: 字句・型サフィックス・演算子・配列・STRUCT(値型)・辞書・制御構文・関数(OUT / REF / 既定値 / 再帰)
-- 11: `ON PAUSE / RESUME / BACK`(`--script` で発火)、`XSCREEN`、`VSYNC`
-- 12: 標準ライブラリ(文字列・数学・時間・配列・辞書・`PREF`・ファイル・タッチ/キー/加速度入力・描画)
-- 13: `TRY / CATCH / THROW` とエラー定数
-- 14: `.pbc` バイナリ形式(ヘッダ・定数プール・関数テーブル・コード・行番号)、参照カウント相当の挙動と `--warn-cycles`
-- 15: `USE`(名前空間・衝突/循環のビルドエラー)、`pocketbasic.toml`
-- 16(CLI 部分): `new / run / build / pack / dump / android / icon`、PC のブラウザで遊べる `run --web`
-- 17: Android 配布(Kotlin ホスト + JNI。`pocbc android` で Gradle プロジェクトを生成、APK/AAB は gradle)。ランチャーアイコンは `pocketbasic.toml` の `icon = "assets/icon.png"`(正方形の PNG、48〜1024 px)で指定、未指定ならアプリ名から自動生成。詳細は [android/README.md](android/README.md)
-- 19: 実行時制限値(深さ・配列・辞書・文字列・5 秒強制停止・100ms 警告・メモリ 128MB)
-- `OPTION STRICT` はビルド時に未宣言変数を検出
-
-制限事項:
-
-- 実行は構文木の評価です。`.pbc` は構文木のバイナリ表現で、スタックマシン VM(第14章の命令列)ではありません。
-- スプライト(`SPSET` など)と UI 部品(`UIBUTTON` など)は未実装です。`BEEP` / `SEPLAY` / `BGMPLAY` / `DIALOG` は Android ホストでだけ鳴ります(CLI では何もしません)。
-- Android ホストは Kotlin の `SurfaceView` にソフトウェアフレームバッファを描く方式で、wgpu は使っていません。iOS ホスト(C ABI は共通で利用可)とアプリ内エディタは含みません。
-- Android アプリのビルドは Android SDK / NDK が必要で、この開発環境では実機・エミュレータでの動作確認をしていません(CI がビルドまで検証)。
-- 描画は CPU のフレームバッファで、文字は 5x7 の簡易フォント(英数字と記号)です。
-- 実数 → 整数の代入は切り下げ(FLOOR)。設定ファイルは `pocketbasic.toml`(`pocbc.toml` も可)。
-
-## examples
-
-[examples/](examples/README.md) を参照。`tapbubbles/` は USE・STRUCT・タッチ・PREF を使うゲームです。
-
-## 開発
-
-```
-cargo test        # tests/cases の .pbas と .out/.err、CLI・.pbc・入力・描画の統合テスト
+```toml
+[app]
+name = "TapBubbles"
+id = "com.example.tapbubbles"     # Android の applicationId
+version = "0.1.0"
+orientation = "portrait"          # portrait / landscape / auto
+screen = [360, 640]               # 論理解像度(XSCREEN で変更できる)
+entry = "src/main.pbas"
+icon = "assets/icon.png"          # 省略可
 ```
 
-CI は Linux / macOS / Windows と MSRV(Rust 1.75)で `cargo build` / `cargo test` を実行します。
+## サンプル
 
-## リリース
+[examples/](examples/README.md) に、小さなプログラムから実際に遊べるアプリまで入っています。
 
-`Cargo.toml` の `version` と [CHANGELOG.md](CHANGELOG.md) を更新してコミットし、`v<version>` のタグを push すると、
-GitHub Actions が 5 ターゲット(Linux x86_64 / aarch64、macOS x86_64 / aarch64、Windows x86_64)のバイナリをビルドし、
-GitHub Release を自動作成します。
+| | |
+|---|---|
+| `calculator/` | 電卓。四則・累乗・括弧・平方根・三角関数・メモリー・履歴 |
+| `tetris/` | テトリス。ゴースト・ネクスト・レベル・ベストスコア |
+| `tapbubbles/` | 落ちてくるシャボン玉を割るゲーム |
+| `uidemo/` | ボタン・入力ボックス・ダイアログのデモ |
+| `hello.pbas` ほか | 言語機能ごとの短いサンプル |
 
-```
-git tag v0.2.0
-git push origin v0.2.0
-```
+## できること・まだできないこと
 
-## ライセンス
+- 標準ライブラリ: 文字列、数学、時間、配列、辞書、保存(`PREF` / `SAVE`)、タッチ・キー・加速度、描画、UI 部品、音(Android)。
+- 描画は CPU のフレームバッファで、組み込みフォントは英数字と記号です(日本語の文字は描けません)。
+- スプライト(`SPSET` など)、iOS 対応、アプリ内エディタは未実装です。
+- 実行は構文木の評価です(`.pbc` は構文木のバイナリ形式)。
 
-MIT
+## 仕様・ライセンス・開発
+
+- 言語仕様の出典: PocketBasic 言語仕様書 v0.2。実装との対応と拡張点は [言語ガイド](docs/language.md) を参照してください。
+- 変更履歴: [CHANGELOG.md](CHANGELOG.md)
+- 開発に参加する・ビルドとテスト・リリース手順: [CONTRIBUTING.md](CONTRIBUTING.md)
+- ライセンス: [MIT](LICENSE)
