@@ -2,6 +2,7 @@
 pub mod alloc;
 pub mod androidgen;
 pub mod ast;
+pub mod builtin_table;
 pub mod builtins;
 pub mod bytecode;
 pub mod cycles;
