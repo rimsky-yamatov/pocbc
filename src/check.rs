@@ -2,7 +2,7 @@
 //!  * names of variables, functions, structs and constants must not collide with built-in names;
 //!  * a DEF with OUT variables must not also `RETURN` a value.
 use crate::ast::*;
-use crate::builtin_table::{is_builtin, is_builtin_const};
+use crate::builtin_table::{is_builtin, is_builtin_const, is_keyword};
 
 fn root_var(e: &Expr) -> Option<&str> {
     match e {
@@ -13,7 +13,11 @@ fn root_var(e: &Expr) -> Option<&str> {
 }
 
 fn bad_name(line: u32, n: &str) -> String {
-    format!("{}: 名前 {} は組み込みの名前なので使えません(別の名前にしてください)", line, n)
+    if is_keyword(n) {
+        format!("{}: 名前 {} は予約語なので使えません(別の名前にしてください)", line, n)
+    } else {
+        format!("{}: 名前 {} は組み込みの名前なので使えません(別の名前にしてください)", line, n)
+    }
 }
 
 fn walk(stmts: &[Stmt], f: &mut dyn FnMut(&Stmt) -> Result<(), String>) -> Result<(), String> {
@@ -51,7 +55,7 @@ fn walk(stmts: &[Stmt], f: &mut dyn FnMut(&Stmt) -> Result<(), String>) -> Resul
 pub fn check_module(stmts: &[Stmt]) -> Result<(), String> {
     walk(stmts, &mut |s| {
         let line = s.line;
-        let name = |n: &str| if is_builtin(n) { Err(bad_name(line, n)) } else { Ok(()) };
+        let name = |n: &str| if is_builtin(n) || is_keyword(n) { Err(bad_name(line, n)) } else { Ok(()) };
         match &s.kind {
             StmtKind::Var(ds) => ds.iter().try_for_each(|d| name(&d.name)),
             StmtKind::Dim(ds) => ds.iter().try_for_each(|d| name(&d.name)),

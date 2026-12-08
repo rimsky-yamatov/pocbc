@@ -161,6 +161,18 @@ pub const CONSTS: &[(&str, &str)] = &[
     ("PI", "円周率 3.14159…"),
 ];
 
+/// Reserved words: they cannot be used as names of variables, functions, structs or parameters.
+pub const KEYWORDS: &[&str] = &[
+    "VAR", "DIM", "CONST", "GLOBAL", "OPTION", "STRICT", "USE", "COMMON", "STRUCT", "ENDSTRUCT", "DEF", "END", "OUT", "REF", "AS",
+    "IF", "THEN", "ELSE", "ELSEIF", "ENDIF", "FOR", "TO", "STEP", "IN", "NEXT", "WHILE", "WEND", "REPEAT", "UNTIL",
+    "CASE", "WHEN", "OTHERWISE", "ENDCASE", "BREAK", "CONTINUE", "GOTO", "GOSUB", "RETURN", "TRY", "CATCH", "ENDTRY", "THROW",
+    "ON", "CALL", "OFF", "PRINT", "REM", "AND", "OR", "XOR", "NOT", "DIV", "MOD", "TRUE", "FALSE",
+];
+
+pub fn is_keyword(name: &str) -> bool {
+    KEYWORDS.contains(&name)
+}
+
 pub fn lookup(name: &str) -> Option<&'static Info> {
     BUILTINS.iter().find(|i| i.name == name)
 }
@@ -190,6 +202,9 @@ pub fn reference_markdown() -> String {
         }
         s.push('\n');
     }
+    s.push_str("## 予約語\n\n次の語は変数・関数・構造体・引数の名前に使えません(大文字小文字は区別されません)。\n\n");
+    s.push_str(&KEYWORDS.iter().map(|k| format!("`{}`", k)).collect::<Vec<_>>().join(" "));
+    s.push_str("\n\n組み込み命令・関数の名前(上の表)も同様に予約されています。\n\n");
     s.push_str("## 組み込み定数\n\n| 定数 | 内容 |\n|---|---|\n");
     for (n, d) in CONSTS {
         s.push_str(&format!("| `#{}` | {} |\n", n, d));

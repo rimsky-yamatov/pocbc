@@ -162,6 +162,14 @@ title: 組み込み命令リファレンス
 | 命令 | `SPCLR ...` | 未実装 |
 | 命令 | `SPCOL ...` | 未実装 |
 
+## 予約語
+
+次の語は変数・関数・構造体・引数の名前に使えません(大文字小文字は区別されません)。
+
+`VAR` `DIM` `CONST` `GLOBAL` `OPTION` `STRICT` `USE` `COMMON` `STRUCT` `ENDSTRUCT` `DEF` `END` `OUT` `REF` `AS` `IF` `THEN` `ELSE` `ELSEIF` `ENDIF` `FOR` `TO` `STEP` `IN` `NEXT` `WHILE` `WEND` `REPEAT` `UNTIL` `CASE` `WHEN` `OTHERWISE` `ENDCASE` `BREAK` `CONTINUE` `GOTO` `GOSUB` `RETURN` `TRY` `CATCH` `ENDTRY` `THROW` `ON` `CALL` `OFF` `PRINT` `REM` `AND` `OR` `XOR` `NOT` `DIV` `MOD` `TRUE` `FALSE`
+
+組み込み命令・関数の名前(上の表)も同様に予約されています。
+
 ## 組み込み定数
 
 | 定数 | 内容 |
