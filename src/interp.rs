@@ -146,6 +146,10 @@ pub struct Interp {
     pub frame_count: u64,
     pub steps: u64,
     pub handlers: HashMap<String, (usize, String)>,
+    /// `ON CLICK/CHANGE/SUBMIT id CALL f`: (event, widget id) -> (module, function)
+    pub ui_handlers: HashMap<(String, i64), (usize, String)>,
+    /// true while a callback runs (callbacks must not call VSYNC)
+    pub in_callback: bool,
     pub screen: (i64, i64),
     pub prefs: Option<Vec<(String, Value)>>,
     pub slow_warned: bool,
@@ -225,7 +229,33 @@ fn as_i64(v: &Value) -> R<i64> {
     }
 }
 
+/// Structural equality of arrays, dictionaries and structs (never an error: different shapes are just unequal).
+pub fn deep_eq(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Int(x), Value::Int(y)) => x == y,
+        (Value::Str(x), Value::Str(y)) => x == y,
+        (Value::Int(_) | Value::Real(_), Value::Int(_) | Value::Real(_)) => as_f64(a).ok() == as_f64(b).ok(),
+        (Value::Array(x), Value::Array(y)) => {
+            let (x, y) = (x.borrow(), y.borrow());
+            x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| deep_eq(p, q))
+        }
+        (Value::Dict(x), Value::Dict(y)) => {
+            let (x, y) = (x.borrow(), y.borrow());
+            x.len() == y.len() && x.items.iter().all(|(k, v)| y.get(k).map_or(false, |w| deep_eq(v, w)))
+        }
+        (Value::Struct(x), Value::Struct(y)) => x.def.name == y.def.name && x.fields.iter().zip(y.fields.iter()).all(|(p, q)| deep_eq(p, q)),
+        _ => false,
+    }
+}
+
+fn is_composite(v: &Value) -> bool {
+    matches!(v, Value::Array(_) | Value::Dict(_) | Value::Struct(_))
+}
+
 pub fn values_equal(a: &Value, b: &Value) -> R<bool> {
+    if is_composite(a) || is_composite(b) {
+        return Ok(deep_eq(a, b));
+    }
     match (a, b) {
         (Value::Int(x), Value::Int(y)) => Ok(x == y),
         (Value::Str(x), Value::Str(y)) => Ok(x == y),
@@ -286,7 +316,8 @@ pub fn arith(op: BinOp, a: &Value, b: &Value) -> R<Value> {
                 (Value::Int(x), Value::Int(y)) => x.cmp(y),
                 (Value::Str(x), Value::Str(y)) => x.cmp(y),
                 (Value::Str(_), _) | (_, Value::Str(_)) => return rt(E_TYPE, "数値と文字列は比較できません"),
-                _ => as_f64(a)?.partial_cmp(&as_f64(b)?).unwrap_or(std::cmp::Ordering::Equal),
+                (Value::Int(_) | Value::Real(_), Value::Int(_) | Value::Real(_)) => as_f64(a)?.partial_cmp(&as_f64(b)?).unwrap_or(std::cmp::Ordering::Equal),
+                _ => return rt(E_TYPE, format!("{}と{}は大小を比較できません(数値どうし、文字列どうしだけ。== と != は配列・辞書・構造体にも使えます)", a.type_name(), b.type_name())),
             };
             use std::cmp::Ordering::*;
             Ok(Value::bool(match op {
@@ -366,6 +397,8 @@ impl Interp {
             frame_count: 0,
             steps: 0,
             handlers: HashMap::new(),
+            ui_handlers: HashMap::new(),
+            in_callback: false,
             screen: (sw, sh),
             prefs: None,
             slow_warned: false,
@@ -407,6 +440,7 @@ impl Interp {
                 parser::parse(&src).map_err(|e| format!("{}:{}", path, e))?
             }
         };
+        crate::check::check_module(&stmts).map_err(|e| format!("{}:{}", path, e))?;
         if stmts.iter().any(|s| matches!(s.kind, StmtKind::OptionStrict)) {
             crate::strict::check(&stmts).map_err(|e| format!("{}:{}", path, e))?;
         }
@@ -657,10 +691,8 @@ impl Interp {
         if let Some(v) = found {
             return Ok(v);
         }
-        if crate::builtins::is_noarg_builtin(name) {
-            if let Some(v) = self.builtin(name, Vec::new(), false)? {
-                return Ok(v);
-            }
+        if crate::builtin_table::is_builtin(name) {
+            return rt(E_ARG, format!("{} は組み込みの関数・命令です。関数は {}() のように () を付けて呼びます", name, name));
         }
         if self.modules[m].strict {
             return rt(E_ARG, format!("変数 {} は宣言されていません(OPTION STRICT)", name));
@@ -820,10 +852,18 @@ impl Interp {
     fn call_expr(&mut self, name: &str, args: &[Expr]) -> R<Value> {
         let m = self.cur_module();
         if let Some(f) = self.find_func(m, name) {
+            if !f.def.is_function() {
+                return rt(E_ARG, format!("{} は命令なので式の中では使えません(値を返すには、名前の末尾に % か $ を付けるか、OUT / RETURN 式を使います)", name));
+            }
             return self.call_user(&f, args);
         }
         if let Some(sd) = self.find_struct(m, name) {
             return self.construct(&sd, args);
+        }
+        if let Some(info) = crate::builtin_table::lookup(name) {
+            if info.kind == crate::builtin_table::Kind::Cmd {
+                return rt(E_ARG, format!("{} は命令なので式の中では使えません(文として書いてください)", name));
+            }
         }
         let mut vals = Vec::with_capacity(args.len());
         for a in args {
@@ -1203,12 +1243,46 @@ impl Interp {
                 };
                 rt(code, msg)
             }
-            StmtKind::On(ev, f) => {
+            StmtKind::On { event, id, target } => {
                 let m = self.cur_module();
-                if !matches!(ev.as_str(), "PAUSE" | "RESUME" | "BACK") {
-                    return rt(E_ARG, format!("ON {} は未対応のイベントです", ev));
+                let ui_event = matches!(event.as_str(), "CLICK" | "CHANGE" | "SUBMIT");
+                if !ui_event && !matches!(event.as_str(), "PAUSE" | "RESUME" | "BACK") {
+                    return rt(E_ARG, format!("ON {} は未対応のイベントです", event));
                 }
-                self.handlers.insert(ev.clone(), (m, f.clone()));
+                let wid = if ui_event {
+                    match id {
+                        Some(e) => Some(to_index(&self.eval(e)?)?),
+                        None => return rt(E_ARG, format!("ON {} には部品の id が必要です", event)),
+                    }
+                } else {
+                    None
+                };
+                match target {
+                    None => {
+                        match wid {
+                            Some(w) => self.ui_handlers.remove(&(event.clone(), w)),
+                            None => self.handlers.remove(event),
+                        };
+                    }
+                    Some(name) => {
+                        let f = match self.find_func(m, name) {
+                            Some(f) => f,
+                            None => return rt(E_ARG, format!("ON {} CALL {}: 関数 {} が定義されていません", event, name, name)),
+                        };
+                        let max = if ui_event { 1 } else { 0 };
+                        if f.def.params.len() > max {
+                            return rt(E_ARG, format!("ON {} CALL {}: コールバックの引数は{}個までです({})", event, name, max, if ui_event { "部品の id を受け取れます" } else { "引数なし" }));
+                        }
+                        match wid {
+                            Some(w) => {
+                                self.ui_handlers.insert((event.clone(), w), (m, name.clone()));
+                            }
+                            None => {
+                                self.handlers.insert(event.clone(), (m, name.clone()));
+                            }
+                        }
+                    }
+                }
                 Ok(Flow::Normal)
             }
             StmtKind::OptionStrict | StmtKind::Use { .. } | StmtKind::Const { .. } | StmtKind::Def(_) | StmtKind::Struct(_) => Ok(Flow::Normal),
@@ -1419,6 +1493,29 @@ impl Interp {
         }
     }
 
+    /// Run a callback (an `ON ... CALL` handler). Callbacks run synchronously inside VSYNC and must not call VSYNC.
+    pub fn run_callback(&mut self, f: &Rc<Func>, args: &[Expr]) -> R<Value> {
+        let was = self.in_callback;
+        self.in_callback = true;
+        let r = self.call_user(f, args);
+        self.in_callback = was;
+        r
+    }
+
+    /// Deliver the UI events (button clicks, text changes, Enter) produced since the last VSYNC to their handlers.
+    pub fn dispatch_ui_events(&mut self) -> R<()> {
+        let events: Vec<(&'static str, i64)> = std::mem::take(&mut self.ui.events);
+        for (ev, id) in events {
+            if let Some((m, name)) = self.ui_handlers.get(&(ev.to_string(), id)).cloned() {
+                if let Some(f) = self.find_func(m, &name) {
+                    let args: Vec<Expr> = if f.def.params.is_empty() { vec![] } else { vec![Expr::Int(id)] };
+                    self.run_callback(&f, &args)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Lifecycle events (spec ch.11). Unconsumed BACK ends the app (Android behaviour).
     pub fn fire_event(&mut self, ev: &str) -> R<()> {
         let h = self.handlers.get(ev).cloned();
@@ -1426,7 +1523,7 @@ impl Interp {
         let mut consumed = false;
         if let Some((m, name)) = h {
             if let Some(f) = self.find_func(m, &name) {
-                let v = self.call_user(&f, &[])?;
+                let v = self.run_callback(&f, &[])?;
                 consumed = matches!(v, Value::Int(i) if i != 0) || matches!(v, Value::Real(r) if r != 0.0);
             }
         }

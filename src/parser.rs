@@ -226,10 +226,28 @@ impl Parser {
                 }
                 "ON" => {
                     self.pos += 1;
-                    let ev = self.ident()?;
+                    let event = self.ident()?;
+                    let id = match event.as_str() {
+                        "CLICK" | "CHANGE" | "SUBMIT" => {
+                            if self.is_kw("CALL") || self.is_kw("OFF") || self.is_sep() {
+                                return self.err(&format!("ON {} には部品の id が必要です(例: ON {} 1 CALL 関数名)", event, event));
+                            }
+                            Some(self.parse_expr()?)
+                        }
+                        "PAUSE" | "RESUME" | "BACK" => None,
+                        _ => return self.err(&format!("ON {} は未対応のイベントです(PAUSE / RESUME / BACK / CLICK / CHANGE / SUBMIT)", event)),
+                    };
+                    if self.eat_kw("OFF") {
+                        return Ok(StmtKind::On { event, id, target: None });
+                    }
                     self.expect_kw("CALL")?;
-                    let f = self.ident()?;
-                    Ok(StmtKind::On(ev, f))
+                    let mut f = self.ident()?;
+                    if self.is_op(".") {
+                        self.pos += 1;
+                        f.push('.');
+                        f.push_str(&self.ident()?);
+                    }
+                    Ok(StmtKind::On { event, id, target: Some(f) })
                 }
                 "OPTION" => {
                     self.pos += 1;

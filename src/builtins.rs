@@ -5,10 +5,6 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-pub fn is_noarg_builtin(n: &str) -> bool {
-    matches!(n, "MAINCNT" | "TIME$" | "DATE$" | "RNDF" | "TOUCHCOUNT" | "KEYBOARD")
-}
-
 fn num(a: &[Value], i: usize, f: &str) -> R<f64> {
     match a.get(i) {
         Some(Value::Int(x)) => Ok(*x as f64),
@@ -451,6 +447,9 @@ impl Interp {
             }
             "VSYNC" => {
                 argc(&a, 0, 1, name)?;
+                if self.in_callback {
+                    return rt(E_ARG, "コールバックの中では VSYNC を呼べません");
+                }
                 let n = if a.is_empty() { 1 } else { int(&a, 0, name)?.max(0) as u64 };
                 let _ = self.out.flush();
                 self.frame_count += n;
@@ -466,6 +465,7 @@ impl Interp {
                     self.host = Some(h);
                     self.apply_host_events(evs)?;
                 }
+                self.dispatch_ui_events()?;
                 if self.frame_count % 60 == 0 {
                     self.check_cycles();
                 }
@@ -613,6 +613,11 @@ impl Interp {
                 };
                 ok(r)
             }
+            "PREFSET" => {
+                argc(&a, 2, 2, name)?;
+                self.pref_set(&a)?;
+                ok(Value::Int(0))
+            }
             "PREFDEL" => {
                 argc(&a, 1, 1, name)?;
                 let key = string(&a, 0, name)?.to_string();
@@ -738,6 +743,10 @@ impl Interp {
                 argc(&a, 0, 1, name)?;
                 let id = if a.is_empty() { None } else { Some(int(&a, 0, name)?) };
                 self.ui.clear(id);
+                match id {
+                    Some(i) => self.ui_handlers.retain(|(_, w), _| *w != i),
+                    None => self.ui_handlers.clear(),
+                }
                 self.flush_ui_requests();
                 ok(Value::Int(0))
             }

@@ -113,10 +113,33 @@ pub enum StmtKind {
     Global(Vec<String>),
     Try { body: Vec<Stmt>, vars: Vec<Expr>, handler: Vec<Stmt> },
     Throw(Expr, Option<Expr>),
-    On(String, String),
+    /// `ON event [id] CALL name` / `ON event [id] OFF` (target None = OFF)
+    On { event: String, id: Option<Expr>, target: Option<String> },
     OptionStrict,
     Use { path: String, alias: Option<String> },
     Const { name: String, value: Expr, common: bool },
     Def(FuncDef),
     Struct(StructDef),
+}
+
+/// Does the block contain `RETURN expr` (nested blocks included)?
+pub fn has_return_value(body: &[Stmt]) -> bool {
+    fn blocks(k: &StmtKind) -> Vec<&Vec<Stmt>> {
+        match k {
+            StmtKind::If(cl, els) => cl.iter().map(|(_, b)| b).chain(els.iter()).collect(),
+            StmtKind::For { body, .. } | StmtKind::ForIn { body, .. } | StmtKind::While(_, body) | StmtKind::Repeat(body, _) => vec![body],
+            StmtKind::Case(_, whens, other) => whens.iter().map(|(_, b)| b).chain(other.iter()).collect(),
+            StmtKind::Try { body, handler, .. } => vec![body, handler],
+            _ => vec![],
+        }
+    }
+    body.iter().any(|s| matches!(&s.kind, StmtKind::Return(Some(_))) || blocks(&s.kind).into_iter().any(|b| has_return_value(b)))
+}
+
+impl FuncDef {
+    /// A DEF is a *function* (usable in expressions) when it names a result type (`%` / `$` suffix),
+    /// has exactly one OUT variable, or returns a value with `RETURN expr`. Otherwise it is a *command*.
+    pub fn is_function(&self) -> bool {
+        self.name.ends_with('%') || self.name.ends_with('$') || self.outs.len() == 1 || has_return_value(&self.body)
+    }
 }

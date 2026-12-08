@@ -46,6 +46,8 @@ pub struct Ui {
     pub focus: Option<i64>,
     /// set when the focus changed: Some(true) = show the on-screen keyboard, Some(false) = hide it
     pub keyboard_request: Option<bool>,
+    /// events for `ON CLICK / CHANGE / SUBMIT` handlers, delivered at the next VSYNC
+    pub events: Vec<(&'static str, i64)>,
     pub blink: u64,
 }
 
@@ -286,6 +288,7 @@ impl Ui {
                     if let Some(w) = self.widgets.iter_mut().find(|w| w.id == wid) {
                         if w.kind == Kind::Button && w.down && inside(w, x, y) {
                             w.clicked = true;
+                            self.events.push(("CLICK", wid));
                         }
                         w.down = false;
                     }
@@ -310,23 +313,32 @@ impl Ui {
         let Some(w) = self.widgets.iter_mut().find(|w| w.id == fid) else { return false };
         match k {
             "BACKSPACE" | "DELETE" => {
-                w.text.pop();
+                if w.text.pop().is_some() {
+                    self.events.push(("CHANGE", fid));
+                }
             }
             "ENTER" => {
                 w.submitted = true;
+                self.events.push(("SUBMIT", fid));
                 self.set_focus(None);
             }
             "SPACE" => {
                 if w.text.chars().count() < MAX_INPUT_LEN {
                     w.text.push(' ');
+                    self.events.push(("CHANGE", fid));
                 }
             }
             "LEFT" | "RIGHT" | "UP" | "DOWN" | "ESC" | "TAB" => return false,
             t => {
+                let mut changed = false;
                 for c in t.chars().filter(|c| !c.is_control()) {
                     if w.text.chars().count() < MAX_INPUT_LEN {
                         w.text.push(c);
+                        changed = true;
                     }
+                }
+                if changed {
+                    self.events.push(("CHANGE", fid));
                 }
             }
         }

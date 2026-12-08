@@ -14,7 +14,7 @@ use crate::ast::*;
 use std::collections::HashMap;
 
 pub const MAGIC: &[u8; 4] = b"PBC1";
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 
 // ---------- writer ----------
 struct W {
@@ -324,10 +324,11 @@ impl W {
                 self.expr(c);
                 self.opt_e(m);
             }
-            StmtKind::On(ev, f) => {
+            StmtKind::On { event, id, target } => {
                 self.tag(20);
-                self.s(ev);
-                self.s(f);
+                self.s(event);
+                self.opt_e(id);
+                self.opt_s(target);
             }
             StmtKind::OptionStrict => self.tag(21),
             StmtKind::Use { path, alias } => {
@@ -646,7 +647,7 @@ impl<'a> Rd<'a> {
                 StmtKind::Try { body, vars, handler: self.block()? }
             }
             19 => StmtKind::Throw(self.expr()?, self.opt_e()?),
-            20 => StmtKind::On(self.s()?, self.s()?),
+            20 => StmtKind::On { event: self.s()?, id: self.opt_e()?, target: self.opt_s()? },
             21 => StmtKind::OptionStrict,
             22 => StmtKind::Use { path: self.s()?, alias: self.opt_s()? },
             23 => StmtKind::Const { name: self.s()?, value: self.expr()?, common: self.byte()? == 1 },

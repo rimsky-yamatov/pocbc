@@ -5,6 +5,7 @@ pub mod ast;
 pub mod builtin_table;
 pub mod builtins;
 pub mod bytecode;
+pub mod check;
 pub mod cycles;
 pub mod ffi;
 pub mod gfx;

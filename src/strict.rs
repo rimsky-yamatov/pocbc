@@ -198,6 +198,7 @@ fn check_stmt(s: &Stmt, scope: &HashSet<String>) -> Result<(), String> {
             }
         }
         StmtKind::Return(Some(e)) => ex(e)?,
+        StmtKind::On { id: Some(e), .. } => ex(e)?,
         StmtKind::Try { body, vars, handler } => {
             check_block(body, scope)?;
             for v in vars {
@@ -226,7 +227,7 @@ fn check_block(b: &[Stmt], scope: &HashSet<String>) -> Result<(), String> {
 fn check_expr(e: &Expr, scope: &HashSet<String>, line: u32) -> Result<(), String> {
     match e {
         Expr::Var(n) => {
-            if scope.contains(n) || crate::builtins::is_noarg_builtin(n) {
+            if scope.contains(n) {
                 Ok(())
             } else {
                 err(line, n)
