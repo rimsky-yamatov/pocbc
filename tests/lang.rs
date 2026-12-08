@@ -229,3 +229,25 @@ fn reference_page_is_generated_from_the_table() {
     let committed = std::fs::read_to_string(&path).unwrap_or_default();
     assert_eq!(committed, pocbc_core::builtin_table::reference_markdown(), "docs/reference.md is stale: run `pocbc doc > docs/reference.md`");
 }
+
+#[test]
+fn keywords_are_reserved_names() {
+    for (src, name) in [
+        ("DEF MAIN\n VAR STEP = 1\nEND\n", "STEP"),
+        ("DEF MAIN\n VAR OFF% = 1\nEND\n", "OFF%"), // not a keyword: `OFF%` is a different name
+        ("DEF F(IN)\nEND\nDEF MAIN\nEND\n", "IN"),
+        ("STRUCT CALL\n X\nENDSTRUCT\nDEF MAIN\nEND\n", "CALL"),
+    ] {
+        let r = run(src);
+        if name == "OFF%" {
+            assert!(r.is_ok(), "{:?}", r);
+        } else {
+            let e = r.unwrap_err();
+            assert!(e.contains("予約語") && e.contains(name), "{}: {}", name, e);
+        }
+    }
+    // every keyword the parser treats specially is in the list
+    for k in ["PRINT", "OFF", "CALL", "OUT", "REF", "STEP", "WEND", "ENDCASE"] {
+        assert!(pocbc_core::builtin_table::is_keyword(k), "{}", k);
+    }
+}
