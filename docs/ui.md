@@ -1,3 +1,8 @@
+---
+layout: page
+title: UI 部品
+---
+
 # UI 部品(ボタン・文字・入力ボックス・ダイアログ)
 
 UI 部品はランタイムが描画と入力処理をします。**CLI のスクリーンショット、ブラウザ、Android のどれでも同じ見た目・同じ動き**です。
@@ -68,4 +73,46 @@ IF UIDIALOG() THEN ...                              ' 開いている間は 1
 - **フォント**: 部品の文字は 5×7 の英数字・記号です。日本語は表示できません。
 - **テスト**: `pocbc run --script` の `key` 行(例: `7 key abc def`)で、入力ボックスへの入力を再現できます。
 
-動くサンプルは [examples/uidemo](../examples/uidemo) です。
+## コールバックで受け取る
+
+毎フレーム `UIPRESSED` などを調べる代わりに、イベントごとに関数を登録できます(どちらの方式も同時に使えます)。
+
+```basic
+VAR COUNT% = 0
+
+DEF ON_PLUS(ID%)                    ' 部品の id を受け取る(受け取らなくてもよい)
+  GLOBAL COUNT%
+  COUNT% += 1
+  UISET 2, "COUNT: " + STR$(COUNT%)
+END
+
+DEF ON_TYPING(ID%)
+  UISET 4, "LENGTH: " + STR$(LEN(UIVALUE$(ID%)))
+END
+
+DEF MAIN
+  UIBUTTON 1, 20, 20, 120, 44, "+1"
+  UITEXT 2, 20, 80, "COUNT: 0", #WHITE, 2
+  UIINPUT 3, 20, 120, 280, 36
+  UITEXT 4, 20, 170, "LENGTH: 0"
+  ON CLICK 1 CALL ON_PLUS
+  ON CHANGE 3 CALL ON_TYPING
+  WHILE TRUE
+    VSYNC 1
+  WEND
+END
+```
+
+| 書き方 | 呼ばれるとき |
+|---|---|
+| `ON CLICK id CALL 関数` | ボタンが押された(指がボタンの上で離れた) |
+| `ON CHANGE id CALL 関数` | 入力ボックスの文字が、キー入力で変わった(`UISET` では呼ばれない) |
+| `ON SUBMIT id CALL 関数` | 入力ボックスで Enter が押された |
+| `ON イベント id OFF` | 登録を外す(`UICLR` で部品を消すと、その部品の登録も消える) |
+
+- 関数の引数は 0 個か 1 個(部品の id)。それ以外は `ON` の実行時にエラー(`#E_ARG`)です。登録する関数が定義されていなくてもエラーです。
+- 関数は `VSYNC` の**中**で、そのフレームの入力を取り込んだ直後に呼ばれます。だから関数の中で `VSYNC` は呼べません(`#E_ARG`)。
+- 関数の中のエラーは、`VSYNC` を呼んだ場所から投げられたものとして扱われます(`TRY` で捕まえられます)。
+- 同じフレームに複数のイベントがあるときは、起きた順に呼ばれます。ポーリング(`UIPRESSED` など)も同じフレームで 1 になります。
+
+動くサンプルは [uidemo](https://github.com/rimsky-yamatov/pocbc/tree/main/examples/uidemo)(ポーリング方式)と [callbacks.pbas](https://github.com/rimsky-yamatov/pocbc/blob/main/examples/callbacks.pbas)(コールバック方式)です。
