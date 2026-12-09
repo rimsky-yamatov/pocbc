@@ -1,0 +1,21 @@
+# GitHub Pages: Settings → Pages → Build and deployment → "Deploy from a branch" → Branch: main / folder: /docs
+title: PocketBasic (pocbc)
+description: スマホ向けのゲーム・ツールを BASIC 風の言語で作る処理系
+lang: ja
+theme: minima
+url: https://rimsky-yamatov.github.io
+baseurl: /pocbc
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+header_pages:
+  - index.md
+  - guide.md
+  - spec.md
+  - ui.md
+  - reference.md
+  - android.md
+exclude:
+  - README.md
