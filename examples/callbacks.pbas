@@ -1,0 +1,50 @@
+OPTION STRICT
+
+' コールバック方式の UI: ON CLICK / CHANGE / SUBMIT 部品の id CALL 関数名
+' ボタンが押される・入力が変わる・Enter が押されるたびに、登録した関数が呼ばれる。
+' 関数は部品の id を受け取れる(受け取らなくてもよい)。呼ばれるのは VSYNC の中なので、
+' メインのループは描画に専念できる。
+
+VAR COUNT% = 0
+
+DEF ON_PLUS(ID%)
+  GLOBAL COUNT%
+  COUNT% += 1
+  UISET 10, "COUNT: " + STR$(COUNT%)
+  PRINT "PLUS", COUNT%
+END
+
+DEF ON_RESET
+  GLOBAL COUNT%
+  COUNT% = 0
+  UISET 10, "COUNT: 0"
+  PRINT "RESET"
+END
+
+DEF ON_TYPING(ID%)
+  UISET 11, "LENGTH: " + STR$(LEN(UIVALUE$(ID%)))
+END
+
+DEF ON_ENTER(ID%)
+  UISET 12, "HELLO, " + UPPER$(UIVALUE$(ID%)) + "!"
+  PRINT "SUBMIT", UIVALUE$(ID%)
+END
+
+DEF MAIN
+  UIBUTTON 1, 20, 40, 150, 48, "+1"
+  UIBUTTON 2, 190, 40, 150, 48, "RESET"
+  UITEXT 10, 20, 110, "COUNT: 0", #WHITE, 2
+  UIINPUT 3, 20, 170, 320, 40
+  UITEXT 11, 20, 220, "LENGTH: 0", RGB(160, 160, 180)
+  UITEXT 12, 20, 250, "", RGB(120, 230, 150), 2
+
+  ON CLICK 1 CALL ON_PLUS
+  ON CLICK 2 CALL ON_RESET
+  ON CHANGE 3 CALL ON_TYPING
+  ON SUBMIT 3 CALL ON_ENTER
+
+  WHILE TRUE
+    GCLS RGB(18, 18, 28)
+    VSYNC 1
+  WEND
+END
