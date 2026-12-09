@@ -230,7 +230,7 @@ fn examples_match_expected_output() {
     for e in fs::read_dir(ex.join("expected")).unwrap() {
         let p = e.unwrap().path();
         let name = p.file_stem().unwrap().to_string_lossy().to_string();
-        if name == "tapbubbles" || name == "calculator" || name == "uidemo" {
+        if name == "tapbubbles" || name == "calculator" || name == "uidemo" || name == "callbacks" {
             continue; // project examples with their own tests
         }
         let src = fs::read_to_string(ex.join(format!("{}.pbas", name))).unwrap();
@@ -591,4 +591,14 @@ fn uidemo_session() {
     assert_eq!(out, fs::read_to_string(root.join("examples/expected/uidemo.out")).unwrap());
     // the taps on widgets never reach TOUCH; only the background tap does
     assert_eq!(out.matches("TAP\t").count(), 1);
+}
+
+#[test]
+fn callbacks_example_session() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src = fs::read_to_string(root.join("examples/callbacks.pbas")).unwrap();
+    let script = fs::read_to_string(root.join("examples/callbacks.script")).unwrap();
+    let opts = Options { fast: true, max_frames: Some(40), script: Some(script), data_dir: tmpdir("cbex"), ..Options::default() };
+    let out = pocbc_core::run_source(&src, opts).unwrap();
+    assert_eq!(out, fs::read_to_string(root.join("examples/expected/callbacks.out")).unwrap());
 }
