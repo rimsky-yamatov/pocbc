@@ -13,6 +13,7 @@
 | `shapes.pbas` | 描画命令。`--screenshot` で PNG を保存 |
 | `lifecycle.pbas` + `lifecycle.script` | タッチ入力と ON PAUSE / RESUME / BACK |
 | `calculator/` | 電卓(四則演算・累乗 `^`・括弧・`%`・平方根・三角関数・π・メモリー・履歴。式の評価は再帰下降パーサ `calc.pbas`) |
+| `callbacks.pbas` | コールバック方式の UI(`ON CLICK` / `ON CHANGE` / `ON SUBMIT`) |
 | `uidemo/` | UI 部品(ボタン・入力ボックス・ダイアログ)のデモ |
 | `tetris/` | テトリス(ロジックは `logic.pbas` に分離、タッチ操作・ゴースト・ネクスト・レベル・ベスト保存) |
 | `tapbubbles/` | USE・STRUCT・タッチ・PREF を使ったゲーム(プロジェクト形式) |

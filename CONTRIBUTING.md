@@ -14,6 +14,12 @@ cargo run -- run examples/fizzbuzz.pbas
 
 `cargo test` が緑であることが、Pull Request の最低条件です。CI(Linux / macOS / Windows と Rust 1.75、Android のビルド)も同じものを回します。
 
+## ドキュメント(GitHub Pages)
+
+`docs/` は GitHub Pages の公開フォルダです(リポジトリの Settings → Pages → Build and deployment → "Deploy from a branch" → Branch `main` / `/docs`)。
+各ページの先頭には `layout: page` と `title` の front matter が必要で、`docs/_config.yml` の `header_pages` に載せるとナビゲーションに出ます(テストが確認します)。
+`docs/reference.md` は `src/builtin_table.rs` から自動生成されます。命令を足したら `cargo run -- doc > docs/reference.md` で更新してください(古いとテストが落ちます)。
+
 ## ソースの構成
 
 | ファイル | 役割 |
@@ -42,7 +48,7 @@ Android(`ffi.rs` + Kotlin)とブラウザ(`web.rs`)は同じ C ABI を使いま�
 - `tests/docs.rs` … README と `docs/` の ` ```basic ` を実際に実行し、リンク切れも調べます。コード例を載せるときは、そのまま動くものにしてください(断片は ` ```bas `)。
 - 入力が必要なものは `pocbc run --script` の入力スクリプトで再現します(形式は `src/script.rs`)。
 
-標準ライブラリの命令を足すときは、`builtins.rs` に 1 アームを足し、`tests/cases` にケースを足し、`docs/language.md` の表を更新してください。
+標準ライブラリの命令を足すときは、`builtins.rs` に 1 アームを足し、`src/builtin_table.rs` に名前・命令か関数か・書式・説明を足し(テストが両者の一致を確かめます)、`tests/cases` にケースを足し、`docs/reference.md` を再生成してください。
 
 ## コミット
 

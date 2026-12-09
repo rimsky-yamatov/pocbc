@@ -3,12 +3,12 @@
 **スマホ向けのゲーム・ツールを、BASIC 風の言語で手軽に作れる処理系です。**
 大文字キーワードのプチコン風構文で書いて、PC のターミナルやブラウザで動かし、Android アプリ(APK)にして配れます。
 
-[English](README.en.md) · [言語ガイド](docs/language.md) · [UI 部品](docs/ui.md) · [Android](android/README.md) · [サンプル](examples/README.md)
+[English](README.en.md) · [ドキュメント](docs/index.md) · [言語ガイド](docs/guide.md) · [言語仕様](docs/spec.md) · [UI 部品](docs/ui.md) · [命令リファレンス](docs/reference.md) · [Android](android/README.md) · [サンプル](examples/README.md)
 
 [![CI](https://github.com/rimsky-yamatov/pocbc/actions/workflows/ci.yml/badge.svg)](https://github.com/rimsky-yamatov/pocbc/actions/workflows/ci.yml)
 
 <p>
-<img src="docs/calculator.png" width="150"> <img src="docs/tetris.png" width="150"> <img src="docs/tapbubbles.png" width="150"> <img src="docs/uidemo.png" width="150">
+<img src="docs/assets/calculator.png" width="150"> <img src="docs/assets/tetris.png" width="150"> <img src="docs/assets/tapbubbles.png" width="150"> <img src="docs/assets/uidemo.png" width="150">
 </p>
 
 ## 特徴
@@ -59,7 +59,7 @@ DEF MAIN
 END
 ```
 
-言語の全体は [言語ガイド](docs/language.md) に、ボタンや入力ボックスは [UI 部品](docs/ui.md) にまとめてあります。
+言語の全体は [言語ガイド](docs/guide.md) に、規則の厳密な定義は [言語仕様 v0.3](docs/spec.md) に、ボタンや入力ボックス(ポーリングとコールバックの両方)は [UI 部品](docs/ui.md) にまとめてあります。ドキュメントは GitHub Pages(`docs/`)でも公開できます。
 
 ## 言語のさわり
 
@@ -155,7 +155,7 @@ icon = "assets/icon.png"          # 省略可
 
 ## 仕様・ライセンス・開発
 
-- 言語仕様の出典: PocketBasic 言語仕様書 v0.2。実装との対応と拡張点は [言語ガイド](docs/language.md) を参照してください。
+- 言語仕様: [言語仕様 v0.3](docs/spec.md)(v0.2 の仕様書を、実装と食い違いがないよう整理し、規則に一貫性を持たせた版。変更点は付録 A)
 - 変更履歴: [CHANGELOG.md](CHANGELOG.md)
 - 開発に参加する・ビルドとテスト・リリース手順: [CONTRIBUTING.md](CONTRIBUTING.md)
 - ライセンス: [MIT](LICENSE)

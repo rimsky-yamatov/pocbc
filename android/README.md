@@ -1,5 +1,7 @@
 # Android ホスト
 
+利用者向けの手順は [docs/android.md](../docs/android.md) にあります。このファイルはホストの作りの説明です。
+
 PocketBasic のコア(Rust)を JNI 経由で呼ぶ Kotlin アプリのテンプレートです(仕様書 第2章・第17章)。
 
 ```

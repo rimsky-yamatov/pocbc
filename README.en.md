@@ -3,12 +3,12 @@
 **A BASIC-style language for building phone games and tools.**
 Write readable, upper-case BASIC, run it in a terminal or a browser, and ship it as an Android app (APK).
 
-[日本語](README.md) · [Language guide](docs/language.md) · [UI widgets](docs/ui.md) · [Android](android/README.md) · [Examples](examples/README.md)
+[日本語](README.md) · [Docs](docs/index.md) · [Language guide](docs/guide.md) · [Spec v0.3](docs/spec.md) · [UI widgets](docs/ui.md) · [Reference](docs/reference.md) · [Android](android/README.md) · [Examples](examples/README.md)
 
 [![CI](https://github.com/rimsky-yamatov/pocbc/actions/workflows/ci.yml/badge.svg)](https://github.com/rimsky-yamatov/pocbc/actions/workflows/ci.yml)
 
 <p>
-<img src="docs/calculator.png" width="150"> <img src="docs/tetris.png" width="150"> <img src="docs/tapbubbles.png" width="150"> <img src="docs/uidemo.png" width="150">
+<img src="docs/assets/calculator.png" width="150"> <img src="docs/assets/tetris.png" width="150"> <img src="docs/assets/tapbubbles.png" width="150"> <img src="docs/assets/uidemo.png" width="150">
 </p>
 
 > The language guide and the UI reference are written in Japanese; the code samples are plain BASIC and easy to follow.
