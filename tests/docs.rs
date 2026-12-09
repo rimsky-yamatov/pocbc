@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const FILES: [&str; 5] = ["README.md", "README.en.md", "docs/language.md", "docs/ui.md", "CONTRIBUTING.md"];
+const FILES: [&str; 8] = ["README.md", "README.en.md", "CONTRIBUTING.md", "docs/index.md", "docs/guide.md", "docs/spec.md", "docs/ui.md", "docs/android.md"];
 
 fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -70,7 +70,8 @@ fn relative_links_resolve() {
         }
         // <img src="..."> tags too
         for part in text.split("src=\"").skip(1) {
-            let path = part.split('"').next().unwrap();
+            let path = part.split('"').next().unwrap().replace("{{ site.baseurl }}/", "");
+            let path = path.as_str();
             if !path.starts_with("http") {
                 assert!(base.join(path).exists(), "{}: missing image {}", f, path);
                 checked += 1;
@@ -78,4 +79,20 @@ fn relative_links_resolve() {
         }
     }
     assert!(checked >= 15, "only {} links checked", checked);
+}
+
+#[test]
+fn site_pages_have_front_matter_and_are_in_the_nav() {
+    // docs/ is the GitHub Pages source: every page needs front matter and a place in header_pages
+    let cfg = fs::read_to_string(root().join("docs/_config.yml")).unwrap();
+    for e in fs::read_dir(root().join("docs")).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().map(|x| x == "md").unwrap_or(false) {
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            let text = fs::read_to_string(&p).unwrap();
+            assert!(text.starts_with("---\nlayout: page\ntitle: "), "{} needs front matter", name);
+            assert!(cfg.contains(&format!("  - {}\n", name)), "{} is missing from header_pages in docs/_config.yml", name);
+        }
+    }
+    assert!(cfg.contains("jekyll-relative-links") && cfg.contains("theme: minima"));
 }
